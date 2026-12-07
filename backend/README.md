@@ -118,8 +118,10 @@ Use your actual values locally. Do not commit credentials or populated environme
 ### 4. Start the application
 
 ```powershell
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd clean "-Dmaven.compiler.proc=full" spring-boot:run
 ```
+
+If compilation reports missing methods such as getUserId() or setStatus(), check the JDK Maven is using with .\mvnw.cmd -version. JDK 23 and newer disable automatic annotation processor discovery by default. The command above enables Lombok annotation processing and was verified with JDK 27. Keep your existing DB_URL, DB_USER, and DB_PASSWORD when retrying.
 
 Default base URL: `http://localhost:8080`.
 
