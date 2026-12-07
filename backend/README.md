@@ -98,16 +98,17 @@ Set these in the terminal that will launch the application, or in the IDE run co
 
 | Variable | Purpose |
 | --- | --- |
-| `DB_URL` | JDBC URL, such as `jdbc:postgresql://<rds-endpoint>:5432/banking_p1` |
+| `DB_URL` | JDBC URL, such as `jdbc:postgresql://<rds-endpoint>:5432/<database-name>` |
 | `DB_USER` | Database username; defaults to `postgres` |
 | `DB_PASSWORD` | Database password |
+| `DB_SCHEMA` | Optional Hibernate schema. Defaults to `capstone_project`. Set it to `public` or another schema for a separate local database. |
 | `DB_POOL_MAX_SIZE` | Optional connection-pool maximum; defaults to `10` |
 | `DB_POOL_MIN_IDLE` | Optional minimum idle connections; defaults to `5` |
 
 PowerShell example with placeholders:
 
 ```powershell
-$env:DB_URL = 'jdbc:postgresql://<rds-endpoint>:5432/banking_p1'
+$env:DB_URL = 'jdbc:postgresql://<rds-endpoint>:5432/<database-name>'
 $env:DB_USER = '<database-user>'
 $env:DB_PASSWORD = '<database-password>'
 ```

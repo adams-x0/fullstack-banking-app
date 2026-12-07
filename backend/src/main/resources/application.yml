@@ -3,7 +3,7 @@ spring:
     name: banking-app
 
   # Read database credentials from environment variables.
-  # DB_URL must point to the banking_p1 database.
+  # DB_URL must point to the database containing the application schema.
   datasource:
     url: ${DB_URL}
     username: ${DB_USER:postgres}
@@ -58,6 +58,7 @@ spring:
       hibernate:
         # Explicitly select PostgreSQL SQL syntax.
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        default_schema: ${DB_SCHEMA:capstone_project}
 
         # Format SQL for readability when SQL logging is enabled.
         format_sql: true
