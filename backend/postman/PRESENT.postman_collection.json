@@ -1,0 +1,2699 @@
+{
+  "info": {
+    "_postman_id": "f6746f95-cf4a-4e93-a64b-3b2f811fb496",
+    "name": "PRESENT",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "30198048"
+  },
+  "item": [
+    {
+      "name": "01 - Registration",
+      "item": [
+        {
+          "name": "01 — Get CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        headerName: \"X-CSRF-TOKEN\"",
+                  "    },",
+                  "    save: {",
+                  "        token: \"csrf\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — Register Customer A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        username: \"{{customerAUsername}}\",",
+                  "        role: \"CUSTOMER\"",
+                  "    },",
+                  "    noCredentials: true,",
+                  "    save: {",
+                  "        userId: \"customerAId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"username\": \"{{customerAUsername}}\",\r\n  \"password\": \"{{password}}\",\r\n  \"firstName\": \"Test\",\r\n  \"lastName\": \"CustomerA\",\r\n  \"email\": \"customer.a@example.com\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Register Customer B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        username: \"{{customerBUsername}}\",",
+                  "        role: \"CUSTOMER\"",
+                  "    },",
+                  "    noCredentials: true,",
+                  "    save: {",
+                  "        userId: \"customerBId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"username\": \"{{customerBUsername}}\",\r\n  \"password\": \"{{password}}\",\r\n  \"firstName\": \"Test\",\r\n  \"lastName\": \"CustomerB\",\r\n  \"email\": \"customer.b@example.com\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 — Reject Duplicate Username",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 409,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"USERNAME_TAKEN\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"username\": \"{{customerAUsername}}\",\r\n  \"password\": \"{{password}}\",\r\n  \"firstName\": \"Test\",\r\n  \"lastName\": \"CustomerA\",\r\n  \"email\": \"customer.a@example.com\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Customer Applications",
+      "item": [
+        {
+          "name": "Session — Customer A",
+          "item": [
+            {
+              "name": "1 — Get Login CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "2 — Login",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      ""
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{customerAUsername}}\",",
+                      "        role: \"CUSTOMER\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"username\": \"{{customerAUsername}}\",\r\n  \"password\": \"{{password}}\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "3 — Get Fresh CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "4 — Verify Session",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{customerAUsername}}\",",
+                      "        role: \"CUSTOMER\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "05 — Apply for Individual Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        accountType: \"INDIVIDUAL\",",
+                  "        status: \"PENDING\",",
+                  "        balance: 0",
+                  "    },",
+                  "    save: {",
+                  "        accountId: \"individualAccountId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/applications/individual",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "applications",
+                "individual"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 — Create Application for Denial",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        accountType: \"INDIVIDUAL\",",
+                  "        status: \"PENDING\",",
+                  "        balance: 0",
+                  "    },",
+                  "    save: {",
+                  "        accountId: \"denialAccountId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/applications/individual",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "applications",
+                "individual"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 — Create Account for Cancellation",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        accountType: \"INDIVIDUAL\",",
+                  "        status: \"PENDING\",",
+                  "        balance: 0",
+                  "    },",
+                  "    save: {",
+                  "        accountId: \"cancellationAccountId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/applications/individual",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "applications",
+                "individual"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 — Apply for Joint Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        accountType: \"JOINT\",",
+                  "        status: \"PENDING\",",
+                  "        balance: 0,",
+                  "        applicantOwnershipStatus: \"ACCEPTED\",",
+                  "        invitedOwnershipStatus: \"INVITED\"",
+                  "    },",
+                  "    save: {",
+                  "        accountId: \"jointAccountId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"invitedUsername\": \"{{customerBUsername}}\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/applications/joint",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "applications",
+                "joint"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 — Joint Invitation",
+      "item": [
+        {
+          "name": "Session — Customer B",
+          "item": [
+            {
+              "name": "1 — Get Login CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "2 — Login",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{customerBUsername}}\",",
+                      "        role: \"CUSTOMER\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"username\": \"{{customerBUsername}}\",\r\n  \"password\": \"{{password}}\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "3 — Get Fresh CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "4 — Verify Session",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{customerBUsername}}\",",
+                      "        role: \"CUSTOMER\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01 — View Pending Invitations",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    array: true,",
+                  "    containsAccountVariable: \"jointAccountId\"",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "invitations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — Accept Joint Invitation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        ownershipStatus: \"ACCEPTED\",",
+                  "        accountStatus: \"PENDING\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/invitations/{{jointAccountId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "invitations",
+                "{{jointAccountId}}",
+                "accept"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Reject Repeated Acceptance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  ""
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 409,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"INVITATION_CONFLICT\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/invitations/{{jointAccountId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "invitations",
+                "{{jointAccountId}}",
+                "accept"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 — Create Customer B Private Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 201,",
+                  "    equals: {",
+                  "        status: \"PENDING\",",
+                  "        balance: 0",
+                  "    },",
+                  "    save: {",
+                  "        accountId: \"customerBAccountId\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/applications/individual",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "applications",
+                "individual"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 — Employee Review",
+      "item": [
+        {
+          "name": "Session — Employee",
+          "item": [
+            {
+              "name": "1 — Get Login CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "2 — Login",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{employeeUsername}}\",",
+                      "        role: \"EMPLOYEE\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"username\": \"{{employeeUsername}}\",\r\n  \"password\": \"{{password}}\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "3 — Get Fresh CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "4 — Verify Session",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{employeeUsername}}\",",
+                      "        role: \"EMPLOYEE\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01 — View Customer Information",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    array: true,",
+                  "    containsAccountVariable: \"jointAccountId\"",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/customers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "customers"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — Approve Individual Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        status: \"APPROVED\",",
+                  "        balance: 0",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{individualAccountId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{individualAccountId}}",
+                "approve"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Approve Joint Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        status: \"APPROVED\",",
+                  "        balance: 0",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{jointAccountId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{jointAccountId}}",
+                "approve"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 — Reject Employee Deposit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 403,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"ACCESS_DENIED\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"amount\": 10.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{individualAccountId}}/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{individualAccountId}}",
+                "deposit"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 — Customer Transactions",
+      "item": [
+        {
+          "name": "Session — Customer A",
+          "item": [
+            {
+              "name": "1 — Get Login CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "2 — Login",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      ""
+                    ]
+                  }
+                },
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{customerAUsername}}\",",
+                      "        role: \"CUSTOMER\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"username\": \"{{customerAUsername}}\",\r\n  \"password\": \"{{password}}\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "3 — Get Fresh CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "4 — Verify Session",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{customerAUsername}}\",",
+                      "        role: \"CUSTOMER\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01 — View My Accounts",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    array: true,",
+                  "    containsAccountVariable: \"individualAccountId\"",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — Deposit 200",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        status: \"APPROVED\",",
+                  "        balance: 200",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"amount\": 200.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}",
+                "deposit"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Withdraw 50",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 150",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"amount\": 50.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}",
+                "withdraw"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 — Transfer 25 to Joint Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 125",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sourceAccountId\": {{individualAccountId}},\r\n  \"destinationAccountId\": {{jointAccountId}},\r\n  \"amount\": 25.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/transfer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "transfer"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 — Verify Joint Balance",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        accountType: \"JOINT\",",
+                  "        status: \"APPROVED\",",
+                  "        balance: 25",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{jointAccountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{jointAccountId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 — Validation and Permissions",
+      "item": [
+        {
+          "name": "01 — Reject Negative Deposit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 400,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"BAD_REQUEST\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":-10}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}",
+                "deposit"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — Reject Overdraft",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 400,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"BAD_REQUEST\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":1000}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}",
+                "withdraw"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Reject Fractional Cents",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 400,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"BAD_REQUEST\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":1.001}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}",
+                "deposit"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 — Reject Private Account Access",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 404,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"RESOURCE_NOT_FOUND\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{customerBAccountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{customerBAccountId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 — Reject Customer Approval",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 403,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"ACCESS_DENIED\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{denialAccountId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{denialAccountId}}",
+                "approve"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 — Verify Failed Operations Did Not Change Balance",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 125",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 — Reject Missing CSRF Token",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove(\"X-CSRF-TOKEN\");",
+                  "",
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 403,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"ACCESS_DENIED\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"amount\": 1.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/accounts/{{individualAccountId}}/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "accounts",
+                "{{individualAccountId}}",
+                "deposit"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 — Admin Operations",
+      "item": [
+        {
+          "name": "Session — Admin",
+          "item": [
+            {
+              "name": "1 — Get Login CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "2 — Login",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{adminUsername}}\",",
+                      "        role: \"ADMIN\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\r\n  \"username\": \"{{adminUsername}}\",\r\n  \"password\": \"{{password}}\"\r\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/login",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "login"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "3 — Get Fresh CSRF",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        headerName: \"X-CSRF-TOKEN\"",
+                      "    },",
+                      "    save: {",
+                      "        token: \"csrf\"",
+                      "    }",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/csrf",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "csrf"
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "4 — Verify Session",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.variables.set(\"demo\", {",
+                      "    status: 200,",
+                      "    equals: {",
+                      "        username: \"{{adminUsername}}\",",
+                      "        role: \"ADMIN\"",
+                      "    },",
+                      "    noCredentials: true",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/api/auth/me",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "auth",
+                    "me"
+                  ]
+                }
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "01 — View All Accounts",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    array: true,",
+                  "    containsAccountVariable: \"individualAccountId\"",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — View Customer Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        accountId: Number(",
+                  "            pm.environment.get(\"individualAccountId\")",
+                  "        ),",
+                  "        status: \"APPROVED\",",
+                  "        balance: 125",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{individualAccountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{individualAccountId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Deny Application",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        status: \"DENIED\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{denialAccountId}}/deny",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{denialAccountId}}",
+                "deny"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 — Approve Cancellation Demo Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        status: \"APPROVED\",",
+                  "        balance: 0",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{cancellationAccountId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{cancellationAccountId}}",
+                "approve"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 — Admin Deposit 20",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 145",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":20}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{individualAccountId}}/deposit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{individualAccountId}}",
+                "deposit"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 — Admin Withdraw 5",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 140",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"amount\":5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{individualAccountId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{individualAccountId}}",
+                "withdraw"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 — Admin Transfer 10",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 130",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"sourceAccountId\": {{individualAccountId}},\r\n  \"destinationAccountId\": {{jointAccountId}},\r\n  \"amount\": 10.00\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/transfer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "transfer"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 — Verify Joint Balance After Admin Transfer",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        balance: 35",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{jointAccountId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{jointAccountId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09 — Reject Cancellation With Money Remaining",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 400,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"BAD_REQUEST\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{individualAccountId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{individualAccountId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10 — Cancel Zero-Balance Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        status: \"CANCELLED\",",
+                  "        balance: 0",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/bank/accounts/{{cancellationAccountId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "bank",
+                "accounts",
+                "{{cancellationAccountId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 — Logout",
+      "item": [
+        {
+          "name": "01 — Get Logout CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 200,",
+                  "    equals: {",
+                  "        headerName: \"X-CSRF-TOKEN\"",
+                  "    },",
+                  "    save: {",
+                  "        token: \"csrf\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "csrf"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 — Logout",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 204",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 — Verify Session Ended",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"demo\", {",
+                  "    status: 401,",
+                  "    error: true,",
+                  "    equals: {",
+                  "        code: \"AUTHENTICATION_REQUIRED\"",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "// Every request supplies its own expectations.\r",
+          "pm.variables.unset(\"demo\");\r",
+          "\r",
+          "const method = pm.request.method;\r",
+          "const url = pm.variables.replaceIn(pm.request.url.toString());\r",
+          "const path = url.split(\"?\")[0];\r",
+          "\r",
+          "const changesData = [\"POST\", \"PUT\", \"PATCH\", \"DELETE\"].includes(method);\r",
+          "const isRegistration = path.endsWith(\"/api/auth/register\");\r",
+          "\r",
+          "if (changesData && !isRegistration) {\r",
+          "    const csrf = pm.environment.get(\"csrf\");\r",
+          "\r",
+          "    if (csrf) {\r",
+          "        pm.request.headers.upsert({\r",
+          "            key: \"X-CSRF-TOKEN\",\r",
+          "            value: csrf\r",
+          "        });\r",
+          "    }\r",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "const demo = pm.variables.get(\"demo\");\r",
+          "\r",
+          "pm.test(\"Presentation expectations are configured\", function () {\r",
+          "    pm.expect(demo).to.be.an(\"object\");\r",
+          "});\r",
+          "\r",
+          "if (demo) {\r",
+          "    pm.test(`HTTP status is ${demo.status}`, function () {\r",
+          "        pm.response.to.have.status(demo.status);\r",
+          "    });\r",
+          "\r",
+          "    if (pm.response.code === demo.status && demo.status !== 204) {\r",
+          "        pm.test(\"Response matches the expected result\", function () {\r",
+          "            const body = pm.response.json();\r",
+          "\r",
+          "            if (demo.array) {\r",
+          "                pm.expect(body).to.be.an(\"array\");\r",
+          "\r",
+          "                if (demo.containsAccountVariable) {\r",
+          "                    const accountId = Number(\r",
+          "                        pm.environment.get(demo.containsAccountVariable)\r",
+          "                    );\r",
+          "\r",
+          "                    pm.expect(\r",
+          "                        body.some(item => item.accountId === accountId)\r",
+          "                    ).to.eql(true);\r",
+          "                }\r",
+          "            }\r",
+          "\r",
+          "            for (const [field, expected] of Object.entries(\r",
+          "                demo.equals || {}\r",
+          "            )) {\r",
+          "                const resolved = typeof expected === \"string\"\r",
+          "                    ? pm.variables.replaceIn(expected)\r",
+          "                    : expected;\r",
+          "\r",
+          "                pm.expect(body[field], field).to.eql(resolved);\r",
+          "            }\r",
+          "\r",
+          "            if (demo.error) {\r",
+          "                pm.expect(body.code).to.be.a(\"string\").and.not.empty;\r",
+          "                pm.expect(body.message).to.be.a(\"string\").and.not.empty;\r",
+          "                pm.expect(body.fieldErrors).to.be.an(\"object\");\r",
+          "            }\r",
+          "\r",
+          "            if (demo.noCredentials) {\r",
+          "                pm.expect(body).not.to.have.property(\"password\");\r",
+          "                pm.expect(body).not.to.have.property(\"passwordHash\");\r",
+          "            }\r",
+          "\r",
+          "            // Validate every captured field before saving any values.\r",
+          "            for (const field of Object.keys(demo.save || {})) {\r",
+          "                pm.expect(body[field], field).to.not.equal(undefined);\r",
+          "                pm.expect(body[field], field).to.not.equal(null);\r",
+          "            }\r",
+          "\r",
+          "            for (const [field, variable] of Object.entries(\r",
+          "                demo.save || {}\r",
+          "            )) {\r",
+          "                pm.environment.set(variable, body[field]);\r",
+          "            }\r",
+          "        });\r",
+          "    }\r",
+          "}"
+        ],
+        "type": "text/javascript"
+      }
+    }
+  ]
+}
