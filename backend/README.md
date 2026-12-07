@@ -75,22 +75,18 @@ git clone https://github.com/adams-x0/spring-boot-banking.git
 cd spring-boot-banking
 ```
 
-### 2. Create the database tables
+### 2. Choose a PostgreSQL database and schema
 
-Create a database named `banking_p1`, then run [database/schema.sql](database/schema.sql) against that database using DBeaver, pgAdmin, or psql.
+For the shared team setup, use the team's existing AWS RDS PostgreSQL database (`postgres`) and its `capstone_project` schema. The tables are already set up. Continue to step 3 with your team database connection details. The database login needs access to the schema and its tables, and your machine needs network access to RDS.
 
-The script creates:
+For a separate local database or a new environment, connect to the intended PostgreSQL database using DBeaver, pgAdmin, or psql. Use an empty schema. To initialize the default `capstone_project` schema, open [database/schema.sql](database/schema.sql) and add these lines immediately after the existing `begin;` in your SQL editor before executing the whole script once:
 
-- `bank_users`
-- `accounts`
-- `account_owners`
-- `bank_transactions`
+```sql
+CREATE SCHEMA IF NOT EXISTS capstone_project;
+SET LOCAL search_path TO capstone_project;
+```
 
-Account ownership uses a composite account/user key and stores invitation status and timestamps. Accounts reference their applicant, reviewer, and canceller. Transactions reference source/destination accounts and the user who performed the operation.
-
-Run the script on an empty database/schema. It is a creation script, not a repeatable migration. Spring does not execute it automatically: SQL initialization is disabled and Hibernate uses `ddl-auto: validate`.
-
-For AWS RDS, ensure the database is reachable from the machine running the application and the RDS security group permits that connection.
+The script creates `bank_users`, `accounts`, `account_owners`, and `bank_transactions`. Spring Boot validates those tables at startup. If you initialized a different schema, set `DB_SCHEMA` to its name before starting the app.
 
 ### 3. Configure environment variables
 
