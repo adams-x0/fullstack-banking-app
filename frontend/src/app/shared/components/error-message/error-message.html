@@ -1,0 +1,11 @@
+<div class="message">
+  <div role="alert">
+    @if (title(); as heading) {
+      <strong>{{ heading }}</strong>
+    }
+    <p>{{ message() }}</p>
+  </div>
+  @if (dismissible()) {
+    <button type="button" (click)="dismissed.emit()">{{ dismissLabel() }}</button>
+  }
+</div>

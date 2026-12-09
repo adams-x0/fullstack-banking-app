@@ -1,0 +1,52 @@
+dialog {
+  color: var(--shared-text, CanvasText);
+  background: var(--shared-surface, Canvas);
+  border: 1px solid var(--shared-border, #737373);
+  border-radius: var(--shared-radius, 0.5rem);
+  padding: var(--shared-padding, 1rem);
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  inline-size: min(28rem, calc(100% - 2rem));
+  max-block-size: calc(100% - 2rem);
+}
+
+dialog::backdrop {
+  background: var(--dialog-backdrop, rgb(0 0 0 / 45%));
+}
+
+h2 {
+  margin-block-start: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+[data-tone='danger'] .confirm {
+  border-color: var(--dialog-danger-border, currentColor);
+  font-weight: 700;
+}
+
+button[aria-disabled='true'] {
+  cursor: default;
+}
+
+button {
+  color: inherit;
+  background: var(--shared-action-background, Canvas);
+  border: 1px solid var(--shared-border, #737373);
+  border-radius: 0.35rem;
+  font: inherit;
+  padding: 0.45rem 0.75rem;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--shared-focus, currentColor);
+  outline-offset: 3px;
+}

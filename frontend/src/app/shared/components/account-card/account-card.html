@@ -1,0 +1,22 @@
+<article>
+  <header>
+    <div>
+      <h2>{{ typeLabel() }}</h2>
+      <p>Account {{ account().id }}</p>
+    </div>
+    <app-account-status-badge [status]="account().status" />
+  </header>
+  <dl>
+    <dt>Balance</dt>
+    <dd>{{ account().balanceText }}</dd>
+  </dl>
+  @if (actionLabel(); as action) {
+    <button
+      type="button"
+      [attr.aria-label]="action + ' for account ' + account().id"
+      (click)="actionRequested.emit(account().id)"
+    >
+      {{ action }}
+    </button>
+  }
+</article>

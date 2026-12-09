@@ -1,0 +1,9 @@
+<section>
+  <h2>{{ title() }}</h2>
+  @if (description(); as detail) {
+    <p>{{ detail }}</p>
+  }
+  @if (actionLabel(); as action) {
+    <button type="button" (click)="actionRequested.emit()">{{ action }}</button>
+  }
+</section>

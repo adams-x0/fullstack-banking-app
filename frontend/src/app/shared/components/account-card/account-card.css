@@ -1,0 +1,44 @@
+article {
+  color: var(--shared-text, CanvasText);
+  background: var(--shared-surface, Canvas);
+  border: 1px solid var(--shared-border, #737373);
+  border-radius: var(--shared-radius, 0.5rem);
+  padding: var(--shared-padding, 1rem);
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+dd {
+  margin-inline-start: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+button {
+  color: inherit;
+  background: var(--shared-action-background, Canvas);
+  border: 1px solid var(--shared-border, #737373);
+  border-radius: 0.35rem;
+  font: inherit;
+  padding: 0.45rem 0.75rem;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--shared-focus, currentColor);
+  outline-offset: 3px;
+}

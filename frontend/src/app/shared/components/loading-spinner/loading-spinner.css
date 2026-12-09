@@ -1,0 +1,37 @@
+.loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--shared-text, CanvasText);
+  overflow-wrap: anywhere;
+}
+
+.spinner {
+  inline-size: var(--spinner-size, 1.5rem);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  flex: none;
+  border: 2px solid var(--spinner-track, #767676);
+  border-block-start-color: var(--spinner-indicator, currentColor);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.spinner[data-size='small'] {
+  inline-size: var(--spinner-size, 1rem);
+}
+.spinner[data-size='large'] {
+  inline-size: var(--spinner-size, 2rem);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

@@ -1,0 +1,9 @@
+.badge {
+  display: inline-block;
+  color: var(--account-status-text, var(--shared-text, CanvasText));
+  background: var(--account-status-surface, var(--shared-surface, Canvas));
+  border: 1px solid var(--account-status-border, var(--shared-border, #737373));
+  border-radius: 1rem;
+  padding: 0.15rem 0.55rem;
+  overflow-wrap: anywhere;
+}

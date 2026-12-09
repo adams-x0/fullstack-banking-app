@@ -1,0 +1,12 @@
+<dialog #dialog [attr.aria-label]="title()" [attr.data-tone]="tone()" (cancel)="cancel($event)">
+  <h2>{{ title() }}</h2>
+  <p>{{ message() }}</p>
+  <div class="actions">
+    <button type="button" autofocus [attr.aria-disabled]="resolved()" (click)="cancel()">
+      {{ cancelLabel() }}
+    </button>
+    <button class="confirm" type="button" [attr.aria-disabled]="resolved()" (click)="confirm()">
+      {{ confirmLabel() }}
+    </button>
+  </div>
+</dialog>
