@@ -2,15 +2,33 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
 
-## Development server
+## Local development
 
-To start a local development server, run:
+In one PowerShell terminal, start Spring Boot from `backend/`. Set up the database as described in the [backend README](../backend/README.md).
 
-```bash
-ng serve
+```powershell
+.\mvnw.cmd clean "-Dmaven.compiler.proc=full" spring-boot:run
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+In a second terminal, run these commands from the repository root:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd start
+```
+
+Open http://localhost:4200. During local development, Angular forwards `/api/**` to Spring Boot at `http://localhost:8080`, preserving the request path and method. Use relative API URLs such as `/api/auth/csrf` in frontend code. Restart Angular after changing `proxy.conf.json`.
+
+### Verify the proxy
+
+```powershell
+curl.exe -i http://localhost:4200/api/auth/csrf
+```
+
+Expect HTTP 200 and a JSON response with `headerName` set to `X-CSRF-TOKEN` and a `token` value. A fresh session also receives a `JSESSSIONID` cookie.
+
+To verify login, use the same browser session for each request. Fetch `GET /api/auth/csrf`, send its token in the returned header on `POST /api/auth/login`, then call `GET /api/auth/me` and verify it returns the signed-in user. Fetch a fresh CSRF token after login before making another request that requires it.
 
 ## Code scaffolding
 
