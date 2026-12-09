@@ -2,6 +2,8 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
 
+See the [Angular architecture guide](docs/architecture.md) for the directory structure and conventions for adding features.
+
 ## Local development
 
 In one PowerShell terminal, start Spring Boot from `backend/`. Set up the database as described in the [backend README](../backend/README.md).
