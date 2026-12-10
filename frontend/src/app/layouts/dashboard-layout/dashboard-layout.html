@@ -1,0 +1,12 @@
+<a class="skip-link" href="#dashboard-layout-main" (click)="skipToContent($event, content)">
+  Skip to main content
+</a>
+<header>
+  <div class="header-content">
+    <span class="brand">{{ brandName() }}</span>
+    <ng-content select="[dashboard-navigation]" />
+  </div>
+</header>
+<main #content id="dashboard-layout-main" tabindex="-1">
+  <router-outlet />
+</main>

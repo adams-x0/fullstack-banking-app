@@ -1,0 +1,11 @@
+<a class="skip-link" href="#public-layout-main" (click)="skipToContent($event, content)">
+  Skip to main content
+</a>
+<header>
+  <div class="header-content">
+    <span class="brand">{{ brandName() }}</span>
+  </div>
+</header>
+<main #content id="public-layout-main" tabindex="-1">
+  <router-outlet />
+</main>
