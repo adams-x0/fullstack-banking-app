@@ -341,4 +341,24 @@
 <!-- * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * -->
 
 
+<!--
+  SUMMARY (read this first)
+  File: src/app/app.html
+
+  This is the root template, the HTML for <app-root>. In a single-page app it
+  stays on screen the whole time. It holds only two things:
+    1. The shared error banner, which must always be visible.
+    2. The router outlet, where the view for the current URL is drawn.
+-->
+
+@if (notifications.error(); as message) {
+  <app-error-message
+    [message]="message"
+    [dismissible]="true"
+    (dismissed)="notifications.clear()"
+  />
+}
+<!-- The router outlet. The router draws the component for the current URL here
+     (for example the login view at /login) and swaps it as the URL changes,
+     without reloading the page. -->
 <router-outlet />
