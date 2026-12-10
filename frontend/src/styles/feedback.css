@@ -1,0 +1,144 @@
+/*
+ * Messages (success, warning, error, info) and account status indicators.
+ *
+ * Prefer the shared components when they fit:
+ *   <app-success-message>, <app-error-message>, <app-account-status-badge>
+ * These classes cover the other cases (warnings, info banners, plain HTML).
+ *
+ * Meaning is never carried by colour alone: every message has text, and every
+ * status badge shows its status word.
+ */
+
+/* ---------- Alerts ---------- */
+.alert {
+  --alert-text: var(--color-neutral-strong);
+  --alert-bg: var(--color-neutral-subtle);
+  --alert-border: var(--color-neutral-border);
+  --alert-accent: var(--color-border-strong);
+
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  color: var(--alert-text);
+  background: var(--alert-bg);
+  border: var(--border-width) solid var(--alert-border);
+  border-inline-start: 4px solid var(--alert-accent);
+  border-radius: var(--radius-md);
+}
+
+.alert__title {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+}
+
+.alert p {
+  margin: 0;
+}
+
+.alert--success {
+  --alert-text: var(--color-success-strong);
+  --alert-bg: var(--color-success-subtle);
+  --alert-border: var(--color-success-border);
+  --alert-accent: var(--color-success);
+}
+
+.alert--warning {
+  --alert-text: var(--color-warning-strong);
+  --alert-bg: var(--color-warning-subtle);
+  --alert-border: var(--color-warning-border);
+  --alert-accent: var(--color-warning);
+}
+
+.alert--error {
+  --alert-text: var(--color-error-strong);
+  --alert-bg: var(--color-error-subtle);
+  --alert-border: var(--color-error-border);
+  --alert-accent: var(--color-error);
+}
+
+.alert--info {
+  --alert-text: var(--color-info-strong);
+  --alert-bg: var(--color-info-subtle);
+  --alert-border: var(--color-info-border);
+  --alert-accent: var(--color-info);
+}
+
+/* ---------- Status badges ----------
+ * Account status → colour:
+ *   APPROVED  success (green)
+ *   PENDING   warning (amber)
+ *   DENIED    error (red)
+ *   CANCELLED neutral (grey)
+ *   UNKNOWN   neutral, dashed border
+ */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.125rem var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--color-neutral-strong);
+  background: var(--color-neutral-subtle);
+  border: var(--border-width) solid var(--color-neutral-border);
+  border-radius: var(--radius-full);
+}
+
+.status-badge--approved,
+.status-badge--success {
+  color: var(--color-success-strong);
+  background: var(--color-success-subtle);
+  border-color: var(--color-success-border);
+}
+
+.status-badge--pending,
+.status-badge--warning {
+  color: var(--color-warning-strong);
+  background: var(--color-warning-subtle);
+  border-color: var(--color-warning-border);
+}
+
+.status-badge--denied,
+.status-badge--error {
+  color: var(--color-error-strong);
+  background: var(--color-error-subtle);
+  border-color: var(--color-error-border);
+}
+
+.status-badge--unknown {
+  border-style: dashed;
+}
+
+/* Colours for the shared <app-account-status-badge>, which renders data-status. */
+app-account-status-badge .badge {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  --account-status-text: var(--color-neutral-strong);
+  --account-status-surface: var(--color-neutral-subtle);
+  --account-status-border: var(--color-neutral-border);
+}
+
+app-account-status-badge .badge[data-status='APPROVED'] {
+  --account-status-text: var(--color-success-strong);
+  --account-status-surface: var(--color-success-subtle);
+  --account-status-border: var(--color-success-border);
+}
+
+app-account-status-badge .badge[data-status='PENDING'] {
+  --account-status-text: var(--color-warning-strong);
+  --account-status-surface: var(--color-warning-subtle);
+  --account-status-border: var(--color-warning-border);
+}
+
+app-account-status-badge .badge[data-status='DENIED'] {
+  --account-status-text: var(--color-error-strong);
+  --account-status-surface: var(--color-error-subtle);
+  --account-status-border: var(--color-error-border);
+}
+
+app-account-status-badge .badge[data-status='UNKNOWN'] {
+  border-style: dashed;
+}

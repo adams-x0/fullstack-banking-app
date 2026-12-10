@@ -1,0 +1,34 @@
+:host {
+  display: inline-flex;
+  min-inline-size: 0;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+img {
+  flex: none;
+  border-radius: var(--radius-md);
+}
+
+.brand-name {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+  color: var(--color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:host([data-tone='light']) .brand-name {
+  color: var(--color-text-inverse);
+}
+
+:host([data-tone='light']) img {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 25%);
+}

@@ -4,6 +4,8 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 
 See the [Angular architecture guide](docs/architecture.md) for the directory structure and conventions for adding features.
 
+See the [design system](docs/design-system.md) for colours, typography, and the CSS classes to use. With the dev server running, open http://localhost:4200/style-guide to see every element rendered.
+
 ## Local development
 
 In one PowerShell terminal, start Spring Boot from `backend/`. Set up the database as described in the [backend README](../backend/README.md).

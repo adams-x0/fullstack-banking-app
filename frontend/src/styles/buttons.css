@@ -1,0 +1,145 @@
+/*
+ * Buttons.
+ *   <button class="btn btn--primary">Submit</button>
+ * Variants: --primary (main action, one per view), --secondary (outline), --ghost,
+ *           --danger (destructive), --link (looks like a link).
+ * Sizes:    --sm, --lg.  Layout: --block (full width).
+ * Use aria-disabled="true" instead of disabled when the button should stay focusable.
+ */
+
+.btn {
+  --btn-bg: var(--color-surface);
+  --btn-text: var(--color-text);
+  --btn-border: var(--color-border-strong);
+  --btn-bg-hover: var(--color-neutral-subtle);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--btn-text);
+  background: var(--btn-bg);
+  border: var(--border-width) solid var(--btn-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard),
+    box-shadow var(--duration-fast) var(--easing-standard);
+}
+
+.btn:hover {
+  background: var(--btn-bg-hover);
+  color: var(--btn-text);
+}
+
+.btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn svg {
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  flex: none;
+}
+
+/* Variants */
+.btn--primary {
+  --btn-bg: var(--color-primary);
+  --btn-text: var(--color-text-inverse);
+  --btn-border: var(--color-primary);
+  --btn-bg-hover: var(--color-primary-hover);
+}
+
+.btn--secondary {
+  --btn-bg: var(--color-surface);
+  --btn-text: var(--color-primary);
+  --btn-border: var(--color-primary);
+  --btn-bg-hover: var(--color-neutral-subtle);
+}
+
+.btn--accent {
+  --btn-bg: var(--color-secondary);
+  --btn-text: var(--color-text-inverse);
+  --btn-border: var(--color-secondary);
+  --btn-bg-hover: var(--color-secondary-hover);
+}
+
+.btn--danger {
+  --btn-bg: var(--color-error);
+  --btn-text: var(--color-text-inverse);
+  --btn-border: var(--color-error);
+  --btn-bg-hover: var(--color-error-hover);
+}
+
+.btn--ghost {
+  --btn-bg: transparent;
+  --btn-text: var(--color-text);
+  --btn-border: transparent;
+  --btn-bg-hover: var(--color-neutral-subtle);
+}
+
+.btn--link {
+  --btn-bg: transparent;
+  --btn-text: var(--color-secondary);
+  --btn-border: transparent;
+  --btn-bg-hover: transparent;
+
+  min-block-size: auto;
+  padding: 0;
+  font-weight: var(--font-weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* Sizes */
+.btn--sm {
+  min-block-size: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.btn--lg {
+  min-block-size: 3.25rem;
+  padding: var(--space-3) var(--space-6);
+  font-size: var(--font-size-lg);
+}
+
+.btn--block {
+  inline-size: 100%;
+}
+
+/* Square button that holds only an icon. Always give it an aria-label. */
+.btn--icon {
+  padding: 0;
+  inline-size: var(--control-height);
+}
+
+/* A row of buttons. The primary action goes last (right-hand side). */
+.btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.btn-group--end {
+  justify-content: flex-end;
+}

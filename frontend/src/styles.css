@@ -1,1 +1,14 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Global styles for the whole Angular app (registered in angular.json).
+ * Order matters: tokens first, then base elements, components, helpers, and
+ * responsive overrides last. Documentation: frontend/docs/design-system.md
+ */
+@import './styles/variables.css';
+@import './styles/typography.css';
+@import './styles/buttons.css';
+@import './styles/forms.css';
+@import './styles/tables.css';
+@import './styles/cards.css';
+@import './styles/feedback.css';
+@import './styles/utilities.css';
+@import './styles/responsive.css';

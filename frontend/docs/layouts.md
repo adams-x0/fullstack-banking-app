@@ -7,7 +7,7 @@ The Angular layouts provide standalone shells for routed views. Both render a he
 | `PublicLayout` | `app-public-layout` | Centers public views such as login and registration in a constrained content area. |
 | `DashboardLayout` | `app-dashboard-layout` | Provides a wider content area and a header slot for navigation supplied by the integrating developer. The same shell serves customer, employee, and administrator views. |
 
-Both components accept a `brandName: string` input that defaults to `Banking`. A wrapper can supply the approved brand name when it becomes available.
+Both components accept a `brandName: string` input that defaults to the approved brand name, `APP_BRAND.name` in `core/constants/branding.ts`, and show it next to the logo using `<app-brand-logo>`. Colours come from the design system; see [design-system.md](design-system.md).
 
 ## Directory structure
 

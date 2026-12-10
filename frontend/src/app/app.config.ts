@@ -29,7 +29,7 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 // Sets up routing. Angular is a single-page app: the browser loads index.html
 // once, and the router swaps which component (view) is drawn inside
 // <router-outlet /> as the URL changes, without reloading the page.
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 // The list that maps each URL path to the component (view) to show for it,
 // defined in app.routes.ts.
 import { routes } from './app.routes';
@@ -49,8 +49,12 @@ export const appConfig: ApplicationConfig = {
     // Reports uncaught browser errors to Angular.
     provideBrowserGlobalErrorListeners(),
     // Turns on routing: decides which component to show in the router outlet
-    // for each URL, using the routes list.
-    provideRouter(routes),
+    // for each URL, using the routes list. withInMemoryScrolling makes in-page
+    // links such as /style-guide#buttons scroll to their section.
+    provideRouter(
+      routes,
+      withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' }),
+    ),
 // Turns on HttpClient and runs our interceptors on every request.
     // Interceptors run in the order listed on the way out, and in reverse
     // order on the way back—so errorInterceptor sits on the outside and

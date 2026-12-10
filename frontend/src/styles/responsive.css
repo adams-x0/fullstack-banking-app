@@ -1,0 +1,106 @@
+/*
+ * Responsive helpers and user-preference rules.
+ *
+ * Breakpoints (mobile first — write the mobile style, then add min-width queries):
+ *   mobile   0 – 767px        default styles
+ *   tablet   768px – 1023px   @media (min-width: 768px)
+ *   desktop  1024px and up    @media (min-width: 1024px)
+ *   wide     1280px and up    @media (min-width: 1280px)
+ * The same numbers live in src/app/core/constants/breakpoints.ts for TypeScript.
+ */
+
+/* Responsive grid: as many columns as fit, each at least --grid-min wide. */
+.grid {
+  --grid-min: 16rem;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--grid-min), 100%), 1fr));
+  gap: var(--space-5);
+}
+
+.grid--2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+
+.grid--3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+
+@media (min-width: 768px) {
+  .grid--2,
+  .grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hide-tablet-up {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hide-desktop {
+    display: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .hide-mobile {
+    display: none !important;
+  }
+
+  h1 {
+    font-size: var(--font-size-2xl);
+  }
+
+  .amount--large {
+    font-size: var(--font-size-3xl);
+  }
+
+  /* Stack button rows so each action gets a full-width touch target. */
+  .form-actions,
+  .btn-group--stack-mobile {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 1023px) {
+  .hide-below-desktop {
+    display: none !important;
+  }
+}
+
+/* Respect the operating-system "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Windows High Contrast / forced colours: keep borders and focus visible. */
+@media (forced-colors: active) {
+  .btn,
+  .form-control,
+  .card,
+  .status-badge,
+  .alert {
+    border-color: CanvasText;
+  }
+
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

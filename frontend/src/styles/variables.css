@@ -1,0 +1,169 @@
+/*
+ * Design tokens — the single source of truth for colours, type, spacing and motion.
+ *
+ * Use these variables in every component stylesheet instead of hard-coded values:
+ *   color: var(--color-text);   padding: var(--space-4);   border-radius: var(--radius-md);
+ *
+ * See frontend/docs/design-system.md for usage rules and the contrast table.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- Brand palette ---------- */
+  --color-primary: #142d4e; /* Navy: sidebar, primary buttons, headings accents */
+  --color-primary-hover: #0e2240;
+  --color-primary-soft: #1e3a5f; /* Active item on navy surfaces */
+  --color-secondary: #2563eb; /* Blue: links, focus ring, informational accents */
+  --color-secondary-hover: #1d4ed8;
+  --color-accent: #c5a059; /* Gold: decorative only — never text on light surfaces */
+
+  /* ---------- Semantic states ----------
+   * *-strong is for text on the matching *-subtle background (all ≥ 6.8:1).
+   * The base colour is for icons, borders and filled buttons.            */
+  --color-success: #15803d;
+  --color-success-strong: #166534;
+  --color-success-subtle: #f0fdf4;
+  --color-success-border: #86efac;
+
+  --color-warning: #d97706; /* 3.2:1 on white — icons and borders only, not text */
+  --color-warning-strong: #92400e;
+  --color-warning-subtle: #fffbeb;
+  --color-warning-border: #fcd34d;
+
+  --color-error: #dc2626;
+  --color-error-hover: #b91c1c;
+  --color-error-strong: #991b1b;
+  --color-error-subtle: #fef2f2;
+  --color-error-border: #fca5a5;
+
+  --color-info: #2563eb;
+  --color-info-strong: #1e40af;
+  --color-info-subtle: #eff6ff;
+  --color-info-border: #93c5fd;
+
+  --color-neutral-strong: #334155;
+  --color-neutral-subtle: #f1f5f9;
+  --color-neutral-border: #cbd5e1;
+
+  /* ---------- Neutrals and surfaces ---------- */
+  --color-bg: #f4f6fa; /* Page background behind cards */
+  --color-surface: #ffffff; /* Cards, tables, forms, dialogs */
+  --color-surface-muted: #f8fafc; /* Table headers, zebra rows, read-only fields */
+  --color-border: #cbd5e1; /* Decorative dividers and card outlines */
+  --color-border-strong: #64748b; /* Form control outlines (≥ 3:1 against white) */
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+  --color-text-subtle: #64748b;
+  --color-text-inverse: #ffffff;
+  --color-overlay: rgb(15 23 42 / 50%);
+
+  /* ---------- Navigation (sidebar on the navy surface) ---------- */
+  --nav-bg: var(--color-primary);
+  --nav-text: #cbd5e1;
+  --nav-text-muted: #94a3b8;
+  --nav-text-active: var(--color-text-inverse);
+  --nav-item-hover: rgb(255 255 255 / 8%);
+  --nav-item-active: var(--color-primary-soft);
+  --nav-indicator: var(--color-accent);
+  --nav-width: 16rem;
+  --nav-width-collapsed: 4.5rem;
+  --header-height: 4rem;
+
+  /* ---------- Focus ---------- */
+  --focus-ring-color: var(--color-secondary);
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
+
+  /* ---------- Typography ---------- */
+  --font-family-base:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif,
+    'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --font-size-xs: 0.75rem; /* 12px — badges, captions */
+  --font-size-sm: 0.875rem; /* 14px — helper text, table cells */
+  --font-size-md: 1rem; /* 16px — body text and form controls */
+  --font-size-lg: 1.125rem; /* 18px — h4, lead text */
+  --font-size-xl: 1.25rem; /* 20px — h3 */
+  --font-size-2xl: 1.5rem; /* 24px — h2 */
+  --font-size-3xl: 1.875rem; /* 30px — h1, page titles */
+  --font-size-4xl: 2.25rem; /* 36px — balances on the dashboard */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-base: 1.5;
+
+  /* ---------- Spacing (4px grid) ---------- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* ---------- Borders, radius, shadows ---------- */
+  --border-width: 1px;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 6%);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 8%);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 16%);
+
+  /* ---------- Sizing ---------- */
+  --control-height: 2.75rem; /* 44px minimum touch target */
+  --control-height-sm: 2.25rem;
+  --container-max-width: 80rem;
+
+  /* ---------- Motion ---------- */
+  --duration-fast: 150ms;
+  --duration-base: 250ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------- Layering ---------- */
+  --z-header: 20;
+  --z-sidebar: 30;
+  --z-overlay: 40;
+  --z-dialog: 50;
+
+  /*
+   * ---------- Responsive breakpoints ----------
+   * CSS variables cannot be used inside @media queries, so these values are
+   * repeated in responsive.css and in src/app/core/constants/breakpoints.ts.
+   *   mobile   0 – 767px
+   *   tablet   768px – 1023px
+   *   desktop  1024px and up
+   *   wide     1280px and up
+   */
+
+  /*
+   * ---------- Bridge to the shared components ----------
+   * Shared components in src/app/shared/components and the layouts read these
+   * --shared-* variables (see docs/shared-components.md). Mapping them here
+   * gives every existing component the brand without changing its code.
+   */
+  --shared-text: var(--color-text);
+  --shared-surface: var(--color-surface);
+  --shared-border: var(--color-border);
+  --shared-focus: var(--focus-ring-color);
+  --shared-radius: var(--radius-lg);
+  --shared-padding: var(--space-5);
+  --shared-action-background: var(--color-surface);
+  --spinner-track: var(--color-border);
+  --spinner-indicator: var(--color-secondary);
+  --dialog-backdrop: var(--color-overlay);
+  --dialog-danger-border: var(--color-error);
+  --error-message-accent: var(--color-error);
+  --success-message-accent: var(--color-success);
+  --form-error-text: var(--color-error-strong);
+}

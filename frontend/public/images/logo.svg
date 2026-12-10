@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Arcstone Bank</title>
+  <rect width="48" height="48" rx="11" fill="#142D4E"/>
+  <path d="M9 38V26.5a15 15 0 0 1 30 0V38h-6V26.5a9 9 0 0 0-18 0V38z" fill="#FFFFFF"/>
+  <path d="M20.2 9.6h7.6l-1.6 8.6h-4.4z" fill="#C5A059" stroke="#142D4E" stroke-width="1.2" stroke-linejoin="round"/>
+  <rect x="7" y="38.5" width="34" height="2.5" rx="1.25" fill="#C5A059"/>
+</svg>

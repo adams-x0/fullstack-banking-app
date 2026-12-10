@@ -1,0 +1,123 @@
+/*
+ * Small layout helpers. Reach for these before writing one-off CSS in a component.
+ */
+
+/* Hidden on screen but still read by screen readers. */
+.visually-hidden {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Page content: centred, with a maximum width. */
+.container {
+  inline-size: 100%;
+  max-inline-size: var(--container-max-width);
+  margin-inline: auto;
+}
+
+/* Page title row: heading on the left, actions on the right. */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+/* Vertical rhythm: equal space between direct children. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.stack--sm {
+  gap: var(--space-2);
+}
+
+.stack--lg {
+  gap: var(--space-8);
+}
+
+/* Horizontal group that wraps, e.g. a row of badges or filters. */
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.flex {
+  display: flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.gap-2 {
+  gap: var(--space-2);
+}
+
+.gap-4 {
+  gap: var(--space-4);
+}
+
+.text-center {
+  text-align: center;
+}
+
+.text-end {
+  text-align: end;
+}
+
+.w-full {
+  inline-size: 100%;
+}
+
+.mt-0 {
+  margin-block-start: 0;
+}
+
+.mb-0 {
+  margin-block-end: 0;
+}
+
+.mb-4 {
+  margin-block-end: var(--space-4);
+}
+
+.mb-6 {
+  margin-block-end: var(--space-6);
+}
+
+/* Plain white panel with the standard border and padding. */
+.surface {
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.divider {
+  block-size: var(--border-width);
+  margin-block: var(--space-4);
+  background: var(--color-border);
+  border: 0;
+}
