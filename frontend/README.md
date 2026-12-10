@@ -32,6 +32,27 @@ Expect HTTP 200 and a JSON response with `headerName` set to `X-CSRF-TOKEN` and 
 
 To verify login, use the same browser session for each request. Fetch `GET /api/auth/csrf`, send its token in the returned header on `POST /api/auth/login`, then call `GET /api/auth/me` and verify it returns the signed-in user. Fetch a fresh CSRF token after login before making another request that requires it.
 
+## API error handling and CSRF
+
+Use Angular `HttpClient` with relative `/api/...` URLs so requests go through the development proxy and the shared interceptors.
+
+- The error interceptor converts HTTP failures into `ApiError`. Use `status` and `code` for feature-specific behavior and `fieldErrors` to display validation messages next to form fields
+- The shared banner displays frontend-defined messages. Set `HANDLE_ERROR_INLINE` only when the calling feature displays errors itself.
+- Handle `INVALID_CREDENTIALS` on the sign-in form. Use `AUTHENTICATION_REQUIRED` to detect a missing or expired session. A `403` indicates a denied request and does not automatically sign the user out.
+- Failed writes, including financial transactions, are never automatically retried by these interceptors.
+
+Spring Boot uses a session cookie and returns the CSRF token from `GET /api/auth/csrf`. The CSRF interceptor attaches the cached token to protected API writes. After successful sign-in, `AuthService` discards the pre-login token and fetches a new one for subsequent writes. Successful logout clears the cache.
+
+### Run the frontend checks
+
+From `frontend/`:
+```powershell
+npm.cmd test -- --watch=false
+npm.cmd run build
+```
+
+The CSRF reuse test uses Angular's HTTP testing backend. It checks that login waits for the initial token, refreshes it once after login, and reuses the refreshed token on two later writes without another token request.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
