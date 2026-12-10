@@ -1,0 +1,7 @@
+main {
+  color: var(--shared-text, CanvasText);
+  overflow-wrap: anywhere;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  padding: 1rem;
+}

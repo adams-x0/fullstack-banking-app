@@ -1,0 +1,12 @@
+main {
+  color: var(--shared-text, CanvasText);
+  overflow-wrap: anywhere;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--shared-focus, currentColor);
+  outline-offset: 3px;
+}

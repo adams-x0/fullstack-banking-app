@@ -17,8 +17,7 @@
  */
 
 // Component: the decorator that turns a class into an Angular component.
-// signal   : creates a reactive value (used for `title` below).
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 
 import { NotificationService } from './core/services/notification.service';
 // RouterOutlet is the component behind <router-outlet />, the spot where the
@@ -43,12 +42,6 @@ import { ErrorMessage } from './shared/components/error-message/error-message';
 })
 // `export` lets main.ts import this class to start the app.
 export class App {
-  // A reactive value holding the app's title, from the CLI's starter code.
-  // `protected` lets the template read it but hides it from other code.
-  // `readonly` means the property can't be reassigned (the signal's value can
-  // still change). Nothing in the error handling uses it, so you can keep it
-  // or delete it, depending on whether app.html shows it.
-  protected readonly title = signal('banking-frontend');
   // The interceptor publishes errors here. The root template reads and clears them.
   protected readonly notifications = inject(NotificationService);
 }

@@ -1,0 +1,20 @@
+import { Routes } from '@angular/router';
+
+const unavailable = () =>
+  import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
+
+export const adminRoutes: Routes = [
+  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+  { path: 'dashboard', title: 'Administrator dashboard', loadComponent: unavailable },
+  { path: 'customers', title: 'Customers', loadComponent: unavailable },
+  {
+    path: 'accounts',
+    loadChildren: () => import('../accounts/accounts.routes').then((m) => m.accountsRoutes),
+  },
+  { path: 'applications', title: 'Applications', loadComponent: unavailable },
+  {
+    path: 'transactions',
+    loadChildren: () =>
+      import('../transactions/transactions.routes').then((m) => m.transactionsRoutes),
+  },
+];
