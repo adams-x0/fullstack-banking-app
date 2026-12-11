@@ -1,0 +1,76 @@
+<div class="sidebar-brand">
+  <app-brand-logo tone="light" [name]="brandName()" [showName]="!collapsed()" />
+</div>
+
+<nav class="sidebar-nav" aria-label="Main">
+  @if (roleLabel(); as role) {
+    <p class="sidebar-role" [class.visually-hidden]="collapsed()">{{ role }}</p>
+  }
+  <ul class="nav-list">
+    @for (item of items(); track item.route) {
+      <li>
+        @if (item.children?.length) {
+          <button
+            type="button"
+            class="nav-link nav-group"
+            [class.has-active-page]="containsActivePage(item)"
+            [attr.aria-expanded]="isOpen(item) && !collapsed()"
+            [attr.aria-controls]="groupId(item)"
+            [attr.title]="collapsed() ? item.label : null"
+            (click)="toggleGroup(item)"
+          >
+            <app-icon [name]="item.icon ?? 'dashboard'" />
+            <span class="nav-label">{{ item.label }}</span>
+            <app-icon class="nav-chevron" name="chevron-down" />
+          </button>
+          <ul
+            class="nav-list nav-sublist"
+            [id]="groupId(item)"
+            [hidden]="!isOpen(item) || collapsed()"
+          >
+            @for (child of item.children; track child.route) {
+              <li>
+                <a
+                  class="nav-link"
+                  [routerLink]="child.route"
+                  routerLinkActive="is-active"
+                  ariaCurrentWhenActive="page"
+                  (click)="navigated.emit()"
+                >
+                  <app-icon [name]="child.icon ?? 'dashboard'" />
+                  <span class="nav-label">{{ child.label }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <a
+            class="nav-link"
+            [routerLink]="item.route"
+            routerLinkActive="is-active"
+            ariaCurrentWhenActive="page"
+            [attr.title]="collapsed() ? item.label : null"
+            (click)="navigated.emit()"
+          >
+            <app-icon [name]="item.icon ?? 'dashboard'" />
+            <span class="nav-label">{{ item.label }}</span>
+          </a>
+        }
+      </li>
+    }
+  </ul>
+</nav>
+
+@if (showLogout()) {
+  <div class="sidebar-footer">
+    <button
+      type="button"
+      class="nav-link"
+      [attr.title]="collapsed() ? 'Log out' : null"
+      (click)="logoutRequested.emit()"
+    >
+      <app-icon name="logout" />
+      <span class="nav-label">Log out</span>
+    </button>
+  </div>
+}

@@ -1,0 +1,31 @@
+<header class="app-header">
+  <button
+    #menuButton
+    type="button"
+    class="btn btn--ghost btn--icon menu-toggle"
+    [attr.aria-label]="menuLabel()"
+    [attr.aria-expanded]="navExpanded()"
+    [attr.aria-controls]="navControlsId()"
+    (click)="menuToggle.emit()"
+  >
+    <app-icon [name]="menuIcon()" />
+  </button>
+
+  <app-brand-logo class="header-brand" [name]="brandName()" [showName]="!mobile()" [size]="28" />
+
+  <div class="header-slot">
+    <ng-content />
+  </div>
+
+  <div class="header-end">
+    @if (userName(); as name) {
+      <div class="user-chip">
+        <app-icon name="user" />
+        <span class="user-name">{{ name }}</span>
+        @if (roleLabel(); as role) {
+          <span class="status-badge">{{ role }}</span>
+        }
+      </div>
+    }
+  </div>
+</header>

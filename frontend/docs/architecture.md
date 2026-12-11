@@ -56,7 +56,7 @@ Empty directories use `.gitkeep` so Git can track the structure. Remove the mark
 | `core/interceptors` | Cross-cutting HTTP behavior such as attaching CSRF headers to eligible API requests. |
 | `core/services` | Application-wide services such as session state and current-user lookup. |
 | `core/models` | Contracts used by application infrastructure or across multiple features, such as session identity and API error shape. |
-| `core/constants` | Application-wide constants such as role identifiers. |
+| `core/constants` | Application-wide constants such as branding, breakpoints, app routes, and the role-based navigation config. |
 | `shared/components` | Reusable UI components with inputs and outputs that allow use across features. |
 | `shared/directives` | Reusable template behavior. |
 | `shared/pipes` | Reusable display transformations. |

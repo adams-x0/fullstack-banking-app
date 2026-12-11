@@ -5,7 +5,7 @@ The Angular layouts provide standalone shells for routed views. Both render a he
 | Component | Selector | Responsibility |
 | --- | --- | --- |
 | `PublicLayout` | `app-public-layout` | Centers public views such as login and registration in a constrained content area. |
-| `DashboardLayout` | `app-dashboard-layout` | Provides a wider content area and a header slot for navigation supplied by the integrating developer. The same shell serves customer, employee, and administrator views. |
+| `DashboardLayout` | `app-dashboard-layout` | Shell for signed-in views. It shows the role-based sidebar and the top header around a wide content area. The same shell serves customer, employee, and administrator views. See [navigation.md](navigation.md). |
 
 Both components accept a `brandName: string` input that defaults to the approved brand name, `APP_BRAND.name` in `core/constants/branding.ts`, and show it next to the logo using `<app-brand-logo>`. Colours come from the design system; see [design-system.md](design-system.md).
 
@@ -48,17 +48,15 @@ export const routes: Routes = [
 
 Use the route paths and guard contracts agreed by the team. Register feature views in their feature routing files, and let the routing owner compose those routes, set default destinations, and replace the starter screen when production routes are ready. The current application has no production route entries for either shell.
 
-For dashboard navigation, use a standalone route-host wrapper in place of `DashboardLayout` in the example. Import `DashboardLayout` in the wrapper and project the navigation using the `dashboard-navigation` attribute. The layout's outlet still renders the route's children.
+`DashboardLayout` renders the navigation itself. It reads the signed-in role from `SessionService` and passes that role's list from `NAVIGATION_CONFIG` to `<app-sidebar>`, so no wrapper is needed. Content projected with the `dashboard-navigation` attribute still works. It appears in the top header, which suits extra header actions:
 
 ```html
-<app-dashboard-layout [brandName]="brandName">
-  <nav dashboard-navigation aria-label="Dashboard">
-    <!-- Render the navigation owner's links here. -->
-  </nav>
+<app-dashboard-layout>
+  <nav dashboard-navigation aria-label="Quick actions">…</nav>
 </app-dashboard-layout>
 ```
 
-The wrapper or navigation component supplies authorized links, current-page indications, and session controls. Authentication owners supply session state, guards, and logout behavior. Route protection applies at integration time.
+Authentication owners supply the real session (`SessionService.setUser()`), guards, and the sign-in page. Route protection applies at integration time. See [navigation.md](navigation.md).
 
 ## Styling
 

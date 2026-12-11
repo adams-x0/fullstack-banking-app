@@ -1,12 +1,40 @@
 <a class="skip-link" href="#dashboard-layout-main" (click)="skipToContent($event, content)">
   Skip to main content
 </a>
-<header>
-  <div class="header-content">
-    <app-brand-logo class="brand" [name]="brandName()" />
-    <ng-content select="[dashboard-navigation]" />
+
+<div class="shell" [class.is-rail]="railMode()" [class.is-drawer-open]="drawerOpen()">
+  <app-sidebar
+    id="app-sidebar"
+    class="shell-sidebar"
+    [items]="navItems()"
+    [collapsed]="railMode()"
+    [roleLabel]="roleLabel()"
+    [brandName]="brandName()"
+    [showLogout]="session.isAuthenticated()"
+    [attr.inert]="isMobile() && !drawerOpen() ? '' : null"
+    (navigated)="onNavigated()"
+    (logoutRequested)="logout()"
+    (expandRequested)="expandSidebar()"
+  />
+
+  @if (isMobile() && drawerOpen()) {
+    <div class="shell-backdrop" aria-hidden="true" (click)="closeDrawer()"></div>
+  }
+
+  <div class="shell-content" [attr.inert]="isMobile() && drawerOpen() ? '' : null">
+    <app-header
+      [brandName]="brandName()"
+      [userName]="session.user()?.username ?? null"
+      [roleLabel]="roleLabel()"
+      [navExpanded]="navExpanded()"
+      [mobile]="isMobile()"
+      (menuToggle)="toggleNavigation()"
+    >
+      <ng-content select="[dashboard-navigation]" />
+    </app-header>
+
+    <main #content id="dashboard-layout-main" tabindex="-1">
+      <router-outlet />
+    </main>
   </div>
-</header>
-<main #content id="dashboard-layout-main" tabindex="-1">
-  <router-outlet />
-</main>
+</div>

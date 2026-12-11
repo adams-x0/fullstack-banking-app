@@ -6,6 +6,8 @@ See the [Angular architecture guide](docs/architecture.md) for the directory str
 
 See the [design system](docs/design-system.md) for colours, typography, and the CSS classes to use. With the dev server running, open http://localhost:4200/style-guide to see every element rendered.
 
+See [navigation](docs/navigation.md) for the role-based sidebar, header, and session.
+
 ## Local development
 
 In one PowerShell terminal, start Spring Boot from `backend/`. Set up the database as described in the [backend README](../backend/README.md).

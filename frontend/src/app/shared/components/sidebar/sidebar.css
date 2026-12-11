@@ -1,0 +1,143 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  color: var(--nav-text);
+  background: var(--nav-bg);
+  overflow: hidden;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--header-height);
+  padding-inline: var(--space-4);
+  border-block-end: 1px solid rgb(255 255 255 / 10%);
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.sidebar-role {
+  margin: var(--space-2) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nav-text-muted);
+}
+
+.nav-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-sublist {
+  margin-block-start: 2px;
+  padding-inline-start: var(--space-5);
+}
+
+.nav-sublist[hidden] {
+  display: none;
+}
+
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: inherit;
+  text-align: start;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.nav-link:hover {
+  color: var(--nav-text-active);
+  background: var(--nav-item-hover);
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid var(--nav-indicator);
+  outline-offset: -2px;
+}
+
+.nav-link.is-active {
+  font-weight: var(--font-weight-semibold);
+  color: var(--nav-text-active);
+  background: var(--nav-item-active);
+}
+
+.nav-link.is-active::before {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: 0;
+  inline-size: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--nav-indicator);
+}
+
+.nav-group.has-active-page {
+  color: var(--nav-text-active);
+}
+
+.nav-chevron {
+  margin-inline-start: auto;
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+.nav-group[aria-expanded='true'] .nav-chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar-footer {
+  padding: var(--space-3);
+  border-block-start: 1px solid rgb(255 255 255 / 10%);
+}
+
+/* Collapsed rail: icons only. Labels are hidden visually but still read aloud. */
+:host(.is-collapsed) .sidebar-brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+:host(.is-collapsed) .nav-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+:host(.is-collapsed) .nav-label,
+:host(.is-collapsed) .nav-chevron {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:host(.is-collapsed) .nav-group.has-active-page {
+  background: var(--nav-item-active);
+}
+
+@media (forced-colors: active) {
+  .nav-link.is-active {
+    outline: 2px solid Highlight;
+  }
+}
