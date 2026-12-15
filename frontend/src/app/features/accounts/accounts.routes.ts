@@ -7,3 +7,15 @@ export const accountsRoutes: Routes = [
   { path: '', pathMatch: 'full', title: 'Accounts', loadComponent: unavailable },
   { path: ':id', title: 'Account details', loadComponent: unavailable },
 ];
+
+
+/** /customer/accounts: the customer's own accounts (admin keeps accountsRoutes). */
+export const customerAccountsRoutes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    title: 'My Accounts',
+    loadComponent: () => import('./views/account-list/account-list').then((m) => m.AccountList),
+  },
+  { path: ':id', title: 'Account details', loadComponent: unavailable },
+];

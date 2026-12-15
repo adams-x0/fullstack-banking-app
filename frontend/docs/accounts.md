@@ -56,3 +56,16 @@ ngOnInit() {
 - **Errors** (401, 403, 404, 500, network = status 0) are turned into `ApiError` by the shared `errorInterceptor`, which also shows the banner. The service does not catch them.
 - **Privacy:** nothing is stored in `localStorage`/`sessionStorage`. A response that arrives after the user changed (logout or a different login) is dropped.
 - **No owner names:** the backend sends no owner list today. Add fields to `AccountOwnership` only when it does.
+
+
+
+## Customer account list page
+
+`/customer/accounts` shows the signed-in customer's accounts (`views/account-list/`). `/admin/accounts` still uses `accountsRoutes` and is not affected.
+
+- **States:** loading → list, empty state ("No Bank Accounts" with an Apply action), or error with **Try again**. An error is never shown as an empty list.
+- **Refresh** keeps the old cards visible but faded (`aria-busy`) and ignores extra clicks while a request is running. A failed refresh clears the old accounts so stale balances are not shown.
+- **Cards** reuse the shared `AccountCard` and status badge. Joint accounts show a "Shared balance" note.
+- **Actions:** View Details for every account. Deposit, Withdraw and Transfer only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read.
+- **Filtering:** `filter` is a public signal (`(account) => boolean`) ready for a future search or filter bar.
+- **Not visible in the browser yet:** dashboard routes are mounted only once route guards exist.

@@ -8,7 +8,7 @@ export const customerRoutes: Routes = [
   { path: 'dashboard', title: 'Customer dashboard', loadComponent: unavailable },
   {
     path: 'accounts',
-    loadChildren: () => import('../accounts/accounts.routes').then((m) => m.accountsRoutes),
+    loadChildren: () => import('../accounts/accounts.routes').then((m) => m.customerAccountsRoutes),
   },
   {
     path: 'applications',
