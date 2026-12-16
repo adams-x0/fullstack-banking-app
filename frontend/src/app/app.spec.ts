@@ -29,7 +29,7 @@ describe('App', () => {
     notifications.showError('A test error occurred.');
     await fixture.whenStable();
     expect(root.querySelector('router-outlet')).not.toBeNull();
-    expect(root.querySelector('main h1')?.textContent).toBe('Login');
+    expect(root.querySelector('main h1')?.textContent).toBe('Sign in');
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('A test error occurred.');
 
     await router.navigateByUrl('/not-found');
