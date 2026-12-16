@@ -13,7 +13,7 @@ describe('application routes', () => {
     const harness = await RouterTestingHarness.create('/');
     expect(TestBed.inject(Router).url).toBe('/login');
     expect(harness.routeNativeElement?.matches('app-public-layout')).toBe(true);
-    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Login');
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Sign in');
 
     await harness.navigateByUrl('/register');
     expect(harness.routeNativeElement?.matches('app-public-layout')).toBe(true);

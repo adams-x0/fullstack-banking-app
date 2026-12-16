@@ -1,0 +1,85 @@
+<!--
+  SUMMARY (read this first)
+  File: the Login template (login.html), next to login.ts.
+
+  The sign-in page has two states, chosen by `signedInUsername()`:
+    - Not signed in yet: show any error message, then the form.
+    - Signed in: show a short "Signed in as ..." confirmation instead.
+
+  Everything it reads (form, submit, submitting, errorMessage, signedInUsername)
+  comes from login.ts. Rendering is automatic: when a signal changes, the part
+  of the page that reads it updates by itself.
+-->
+
+<h1>Sign in</h1>
+
+<!-- signedInUsername() reads the signal: '' before sign-in, the username after.
+     @if runs its block only for a non-empty value (an empty string counts as
+     "no"), and `as username` names that value so we can use it below.
+     The @else block shows when the value is empty. -->
+@if (signedInUsername(); as username) {
+  <!-- Show a success until dashboard navigation is implemented -->
+    <!-- role="status" lets screen readers announce this politely. {{ username }}
+         is interpolation: Angular escapes the text, so it is shown as plain text. -->
+  <p role="status">Signed in as {{ username }}.</p>
+} @else {
+  <!-- errorMessage() is the text of a failed sign-in, or '' for none. When there
+     is text, draw the shared message component. [message]="message" passes the
+     text DOWN into its `message` input. -->
+  @if (errorMessage(); as message) {
+    <app-error-message [message]="message" />
+  }
+
+  <!-- formGroup connects the HTML form to the FormGroup in login.ts -->
+    <!-- (ngSubmit)="submit()" runs submit() when the form is submitted, by the
+         button or by pressing Enter in a field. `novalidate` turns off the
+         browser's own pop-up checks, because Angular's rules do the validating. -->
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div>
+      <!-- for="login-username" ties this label to the input with that id, so
+     clicking the label focuses the field and screen readers announce it. -->
+      <label for="login-username">Username</label>
+      <!-- formControlName links this input to the `username` control in the form.
+     autocomplete="username" lets password managers fill it in.
+     maxlength stops typing past 50 characters, matching the form's rule. -->
+      <input
+        id="login-username"
+        type="text"
+        formControlName="username"
+        autocomplete="username"
+        maxlength="50"
+      />
+      <!-- "touched" means the user has visited the field (or tried to submit).
+     hasError('required') means the required rule is broken (field empty).
+     Show the hint only when both are true, so it doesn't appear before
+     the user has done anything. -->
+      @if (form.controls.username.touched && form.controls.username.hasError('required')) {
+        <p>Enter your username.</p>
+      }
+    </div>
+
+    <div>
+      <label for="login-password">Password</label>
+      <!-- type="password" hides the characters. autocomplete="current-password"
+     tells password managers this is the existing password, not a new one. -->
+      <input
+        id="login-password"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        maxlength="128"
+      />
+      @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+        <p>Enter your password.</p>
+      }
+    </div>
+
+  <!-- Keep the button disabled until the current sign-in attempt finishes. -->
+  <!-- [disabled]="submitting()" is true while the request runs.
+       The {{ ... ? ... : ... }} part is a ternary: if submitting() is true
+       show 'Signing in...', otherwise show 'Sign in'. -->
+    <button type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Signing in...' : 'Sign in' }}
+    </button>
+  </form>
+}
