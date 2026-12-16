@@ -1,0 +1,45 @@
+<section class="card">
+  <header class="card__header">
+    <h2 class="card__title">Ownership Information</h2>
+  </header>
+  <div class="card__body">
+    <dl class="facts">
+      <div>
+        <dt>Ownership type</dt>
+        <dd>
+          @switch (account().type) {
+            @case ('INDIVIDUAL') {
+              Individual: owned by you only
+            }
+            @case ('JOINT') {
+              Joint: shared with other owners
+            }
+            @default {
+              Ownership type unavailable
+            }
+          }
+        </dd>
+      </div>
+      <div>
+        <dt>Your ownership status</dt>
+        <dd>Accepted</dd>
+      </div>
+      @if (howYouJoined(); as joined) {
+        <div>
+          <dt>How you became an owner</dt>
+          <dd>{{ joined }}</dd>
+        </div>
+      }
+      @if (isJoint()) {
+        <div>
+          <dt>Other owners</dt>
+          <dd>Other owners' details and invitation statuses are not shown on this page.</dd>
+        </div>
+      }
+    </dl>
+    <p class="text-sm text-muted note">
+      Ownership status shows who owns this account. It is separate from the account status
+      (for example Pending or Approved).
+    </p>
+  </div>
+</section>
