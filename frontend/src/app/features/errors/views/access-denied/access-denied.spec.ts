@@ -48,11 +48,13 @@ describe('AccessDenied', () => {
   // A fake logout function that records its calls. `() => Promise<void>` is its
   // shape: no arguments, and it returns a Promise (a value that arrives later).
   const logout = vi.fn<() => Promise<void>>();
+  const logoutError = signal<string | null>(null);
 
   // `beforeEach` runs before EVERY test, so each test starts from a clean setup.
   beforeEach(async () => {
     // Back to "nobody signed in".
     role.set(null);
+    logoutError.set(null);
     isAuthenticated.set(false);
     // Forget calls from the previous test, then make logout succeed by default.
     logout.mockReset();
@@ -66,7 +68,10 @@ describe('AccessDenied', () => {
         provideRouter([]),
         // Whenever the component asks for SessionService, give it this fake
         // object, which has just the three members the component uses.
-        { provide: SessionService, useValue: { role, isAuthenticated, logout } },
+        {
+          provide: SessionService,
+          useValue: { role, isAuthenticated, logout, logoutError },
+        },
       ],
     }).compileComponents();
 
@@ -160,4 +165,24 @@ describe('AccessDenied', () => {
     // ...and never the raw error text.
     expect(root.textContent).not.toContain('Internal details');
   });
+
+  it('shows the session service message when backend logout is unconfirmed', async () => {
+  isAuthenticated.set(true);
+  role.set('UNKNOWN_ROLE');
+
+  // The real service reports this failure through its signal and resolves
+  // the logout call. The page should display the message in that case.
+  logout.mockImplementationOnce(async () => {
+    logoutError.set('We couldn’t confirm that your session ended.');
+  });
+
+  fixture.detectChanges();
+  root.querySelector<HTMLButtonElement>('button')!.click();
+
+  await fixture.whenStable();
+  fixture.detectChanges();
+
+  expect(logout).toHaveBeenCalledTimes(1);
+  expect(root.textContent).toContain('We couldn’t confirm that your session ended.');
+});
 });

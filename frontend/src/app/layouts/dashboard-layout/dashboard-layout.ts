@@ -10,14 +10,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterOutlet, RouterLinkWithHref } from '@angular/router';
 import { APP_BRAND } from '../../core/constants/branding';
+import { APP_ROUTES } from '../../core/constants/app-routes';
 import { MEDIA_QUERIES } from '../../core/constants/breakpoints';
 import { getNavigationForRole } from '../../core/constants/navigation.config';
 import { ROLE_LABELS } from '../../core/models/user-role.model';
 import { SessionService } from '../../core/services/session.service';
 import { Header } from '../../shared/components/header/header';
 import { Sidebar } from '../../shared/components/sidebar/sidebar';
+import { ConfirmationDialog } from '../../shared/components/confirmation-dialog/confirmation-dialog';
+import { ErrorMessage } from '../../shared/components/error-message/error-message';
+import { LoadingSpinner } from '../../shared/components/loading-spinner/loading-spinner';
 
 const COLLAPSED_STORAGE_KEY = 'arcstone.sidebar-collapsed';
 
@@ -33,7 +37,15 @@ const COLLAPSED_STORAGE_KEY = 'arcstone.sidebar-collapsed';
 @Component({
   selector: 'app-dashboard-layout',
   standalone: true,
-  imports: [RouterOutlet, Header, Sidebar],
+  imports: [
+    RouterOutlet,
+    Header,
+    Sidebar,
+    ConfirmationDialog,
+    ErrorMessage,
+    LoadingSpinner,
+    RouterLinkWithHref
+],
   templateUrl: './dashboard-layout.html',
   styleUrl: './dashboard-layout.css',
   host: {
@@ -45,10 +57,37 @@ export class DashboardLayout {
 
   protected readonly session = inject(SessionService);
   private readonly injector = inject(Injector);
+  // Opening the dialog only changes what the layout displays. The API
+    // request starts when the user confirms.
+  protected readonly loginUrl = APP_ROUTES.login;
+  protected readonly logoutDialogOpen = signal(false);
+  protected readonly logoutNavigationError = signal<string | null>(null);
 
-  protected readonly navItems = computed(() => getNavigationForRole(this.session.role()));
+  protected readonly logoutPending = computed(
+    () => this.session.logoutState() === 'pending',
+  );
+
+  protected readonly logoutUnconfirmed = computed(
+    () => this.session.logoutState() === 'unconfirmed',
+  );
+
+    // SessionService may retain the user while a failed logout is unresolved.
+    // Require an idle logout state before displaying their banking views.
+  protected readonly showProtectedContent = computed(
+    () => this.session.isAuthenticated() && this.session.logoutState() === 'idle',
+  );
+
+  protected readonly userName = computed(() =>
+    this.showProtectedContent() ? this.session.user()?.username ?? null : null,
+  );
+
+  protected readonly navItems = computed(() =>
+    getNavigationForRole(this.showProtectedContent() ? this.session.role() : null),
+  );
+
+
   protected readonly roleLabel = computed(() => {
-    const role = this.session.role();
+    const role = this.showProtectedContent() ? this.session.role() : null;
     return role ? ROLE_LABELS[role] : null;
   });
 
@@ -111,9 +150,42 @@ export class DashboardLayout {
     }
   }
 
-  protected logout(): void {
-    void this.session.logout();
+protected logout(): void {
+  if (this.logoutPending()) return;
+
+  // On mobile, make the dashboard content usable again before showing
+  // the modal. This also gives the dialog a visible focus return target.
+  if (this.drawerOpen()) {
+    this.closeDrawer();
   }
+
+  this.logoutNavigationError.set(null);
+  this.logoutDialogOpen.set(true);
+}
+
+protected cancelLogout(): void {
+  // Closing the dialog preserves the session and sends no request.
+  this.logoutDialogOpen.set(false);
+}
+
+protected async confirmLogout(): Promise<void> {
+  if (!this.logoutDialogOpen() || this.logoutPending()) return;
+
+  // Close the dialog before starting the request. The layout shows the
+  // spinner while SessionService handles the request.
+  this.logoutDialogOpen.set(false);
+  this.logoutNavigationError.set(null);
+
+  try {
+    await this.session.logout();
+  } catch {
+    // SessionService reports HTTP failures through logoutError().
+    // This fallback covers a rejected navigation after the session clears.
+    this.logoutNavigationError.set(
+      'The sign-in page could not be opened. Use the link below to continue.',
+    );
+  }
+}
 
   protected skipToContent(event: MouseEvent, content: HTMLElement): void {
     event.preventDefault();

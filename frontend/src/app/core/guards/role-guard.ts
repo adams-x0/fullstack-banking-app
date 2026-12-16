@@ -18,7 +18,6 @@ export const employeeGuard: CanActivateChildFn = (childRoute, state) => {
   const foobar = toSignal(inject(AuthService).getCurrentUserRole());
   return foobar() == 'EMPLOYEE'; //TODO: use enumerated type in user-role.model.ts?
   */
- 
   if (inject(SessionService).role() == 'EMPLOYEE') {
     return true;
   }
