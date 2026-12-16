@@ -4,20 +4,24 @@
  * File: src/app/core/services/auth.service.ts
  *
  * The one place that talks to the backend's sign-in endpoints:
- *   - login()          POST /api/auth/login   sign in
- *   - getCurrentUser() GET  /api/auth/me      "who is signed in right now?"
- *   - logout()         POST /api/auth/logout  sign out
+ *   - login()          POST /api/auth/login     sign in
+ *   - getCurrentUser() GET  /api/auth/me        "who is signed in right now?"
+ *   - logout()         POST /api/auth/logout    sign out
+ *   - register()       POST /api/auth/register  create an account
  *
  * It also keeps the CSRF token in step with the session. Spring Security
  * replaces the session when you log in and ends it when you log out, which
  * makes any saved CSRF token useless. So this service calls csrf.clear() at
  * those moments, so the next write request fetches a fresh token.
  *
- * Two requests set HANDLE_ERROR_INLINE (login and getCurrentUser). That tells
- * errorInterceptor NOT to show the shared banner for them, because the caller
- * deals with their errors itself. IMPORTANT: it suppresses the banner for
- * EVERY error from that request, not just the expected one, so whoever calls
+ * Three requests set HANDLE_ERROR_INLINE (login, getCurrentUser and register).
+ * That tells errorInterceptor NOT to show the shared banner for them, because
+ * the caller deals with their errors itself. IMPORTANT: it suppresses the banner
+ * for EVERY error from that request, not just the expected one, so whoever calls
  * these methods must show or handle failures (for example with FormError).
+ *
+ * register() sends no CSRF token: csrfInterceptor skips that exact URL because
+ * Spring Security does not check CSRF on it. Keep the two in agreement.
  */
 
 // HttpClient : makes requests. HttpContext: attaches extra info to one request.
@@ -45,6 +49,17 @@ export interface AuthUser {
     userId: number;
     username: string;
     role: string;
+}
+
+// What the registration form sends. The field names must match what Spring expects.
+// They are also the field names the backend uses in `fieldErrors`, so a form can
+// show each problem next to the right input.
+export interface RegisterRequest {
+  username: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  email: string;
 }
 
 // One shared copy for the whole app.
@@ -111,11 +126,24 @@ export class AuthService {
 
     // Signs the user out. The POST needs a CSRF token, which csrfInterceptor adds.
     logout() {
-        // Logout uses the current token. Clear the cache after Spring ends the session.
-        // `null` is the request body: there is nothing to send.
-        return this.http.post<void>('/api/auth/logout', null).pipe(
-            // Runs only if logout succeeded.
-            tap(() => this.csrf.clear()),
-        );
+      // Logout uses the current token. Clear the cache after Spring ends the session.
+      // `null` is the request body: there is nothing to send.
+      return this.http.post<void>('/api/auth/logout', null).pipe(
+        // Runs only if logout succeeded.
+        tap(() => this.csrf.clear()),
+      );
     }
+
+  // Creates a new account. Returns a stream that completes when the server
+  // accepts the registration, or fails with an ApiError.
+  register(request: RegisterRequest) {
+    // The registration page displays its own validation and API errors.
+    const context = new HttpContext().set(HANDLE_ERROR_INLINE, true);
+
+    // A relative URL goes through the Angular development proxy.
+    // Spring Security and the existing CSRF interceptor exempt registration.
+    // `unknown` because this code doesn't read the response body. Change it to
+    // a real type if the page needs data from the response.
+    return this.http.post<unknown>('/api/auth/register', request, { context });
+  }
 }

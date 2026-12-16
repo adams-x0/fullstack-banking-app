@@ -13,7 +13,7 @@ describe('application routes', () => {
     const harness = await RouterTestingHarness.create('/');
     expect(TestBed.inject(Router).url).toBe('/login');
     expect(harness.routeNativeElement?.matches('app-public-layout')).toBe(true);
-    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Login');
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Sign in');
 
     await harness.navigateByUrl('/register');
     expect(harness.routeNativeElement?.matches('app-public-layout')).toBe(true);
@@ -21,7 +21,7 @@ describe('application routes', () => {
   });
 
   it.each([
-    ['/access-denied', 'Access denied'],
+    ['/access-denied', 'Access Denied'],
     ['/not-found', 'Page not found'],
     ['/unknown/path?source=test', 'Page not found'],
   ])('renders the error destination at %s without rewriting the URL', async (url, heading) => {
@@ -58,8 +58,6 @@ describe('prepared dashboard routes in a test-only router', () => {
   });
 
   it.each([
-    ['/customer/accounts', 'Accounts'],
-    ['/customer/accounts/42', 'Account details', '42'],
     ['/customer/applications', 'Applications'],
     ['/customer/applications/individual', 'Individual application'],
     ['/customer/applications/joint', 'Joint application'],

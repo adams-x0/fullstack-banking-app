@@ -1,7 +1,111 @@
-main {
-  color: var(--shared-text, CanvasText);
-  overflow-wrap: anywhere;
-  max-inline-size: 32rem;
+/*
+ * SUMMARY (read this first)
+ * -------------------------
+ * File: the AccessDenied styles (access-denied.css), next to access-denied.html.
+ *
+ * Angular applies a component's CSS only to that component's own template, so
+ * these short selectors (h1, .action ...) can't leak into other pages.
+ *
+ * The look: a centred column that stays readable on wide screens and has room
+ * on phones, a row of large buttons or links that wraps onto new lines when
+ * space runs out, and a clear outline when someone navigates with the keyboard.
+ *
+ * Words you will see:
+ *   rem     - a size relative to the page's base font size (usually 16px).
+ *   inline  - the reading direction (width in English); block is the other way
+ *             (height). Logical names like inline-size work for any language.
+ *   currentColor - "whatever the text colour is right now".
+ */
+
+/* The whole page content (the <main> element). */
+.access-denied {
+  /* Keep the message readable on wide screens and give it room on mobile. */
+  /* Padding and border count inside the stated width. */
+  box-sizing: border-box;
+  /* Never wider than 40rem (about 640px), so lines stay readable. */
+  max-inline-size: 40rem;
+  /* Equal automatic space left and right, which centres the column. */
   margin-inline: auto;
-  padding: 1rem;
+  /* Space inside the edges. clamp(smallest, preferred, largest): 4% of the
+     screen width, but never less than 1rem or more than 2.5rem. */
+  padding: clamp(1rem, 4vw, 2.5rem);
+  /* Use the app's shared text colour if one is defined, otherwise the
+     browser's standard text colour. */
+  color: var(--shared-text, CanvasText);
+  /* Let very long words break instead of running off the screen. */
+  overflow-wrap: anywhere;
+}
+
+/* The small "403" above the heading. */
+.error-code {
+  /* Two values: space above (0) and space below (0.25rem). */
+  margin-block: 0 0.25rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+h1 {
+  margin-block: 0 1rem;
+}
+
+/* The row that holds the links, the button and the recovery note. */
+.actions {
+  /* Lay the children out side by side. */
+  display: flex;
+  /* Move to a new line when there isn't room. */
+  flex-wrap: wrap;
+  /* Line them up on their vertical centre. */
+  align-items: center;
+  /* Space between the children. */
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+}
+
+.recovery-note {
+  /* Take the full width of the row, so the button drops below the note. */
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Both the links and the button use this class, so they look the same. */
+.action {
+  /* Behave like a box that sizes to its content but can centre things inside. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  /* At least 2.75rem (about 44px) tall, a comfortable size to tap. */
+  min-block-size: 2.75rem;
+  padding: 0.625rem 1rem;
+  /* A thin outline in the text colour. */
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  /* The browser's standard page background colour. */
+  background: Canvas;
+  /* Take the colour of the surrounding text. */
+  color: inherit;
+  /* Buttons ignore the page font by default. This makes them use it. */
+  font: inherit;
+  font-weight: 600;
+  /* Remove the default link underline. */
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.action:hover {
+  text-decoration: underline;
+}
+
+/* Make the action easy to locate when navigating with Tab. */
+/* :focus-visible shows the ring for keyboard users, not for mouse clicks. */
+.action:focus-visible {
+  outline: 2px solid currentColor;
+  /* A gap between the box and the ring, so the ring stays visible. */
+  outline-offset: 3px;
+}
+
+/* Only the button can be disabled (while signing out). Make it look inactive. */
+.action:disabled {
+  opacity: 0.65;
+  cursor: default;
 }

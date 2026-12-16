@@ -1,0 +1,239 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Subject, throwError, type Observable } from 'rxjs';
+import { ApiError } from '../../../../core/models/api-error.model';
+import { dashboardLayoutRoutes } from '../../../../layouts/dashboard-layout/dashboard-layout.routes';
+import type { Account } from '../../models/account.model';
+import { AccountService } from '../../services/account.service';
+import { AccountList } from './account-list';
+
+function account(changes: Partial<Account> = {}): Account {
+  return {
+    id: '1001',
+    type: 'INDIVIDUAL',
+    status: 'APPROVED',
+    balanceCents: 750000,
+    appliedAt: '2026-12-01T10:00:00Z',
+    reviewedAt: '2026-12-02T09:00:00Z',
+    ownership: { appliedByUserId: 7, reviewedByUserId: 3 },
+    ...changes,
+  };
+}
+
+describe('AccountList', () => {
+  /** Each call to getAccounts() returns the next pending response; the test decides what it answers. */
+  let responses: Subject<Account[]>[];
+  let getAccounts: ReturnType<typeof vi.fn<() => Observable<Account[]>>>;
+
+  function setup() {
+    responses = [];
+    getAccounts = vi.fn(() => {
+      const response = new Subject<Account[]>();
+      responses.push(response);
+      return response;
+    });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AccountService, useValue: { getAccounts } }],
+    });
+    const fixture = TestBed.createComponent(AccountList);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const answer = (accounts: Account[]) => {
+      responses.at(-1)!.next(accounts);
+      responses.at(-1)!.complete();
+      fixture.detectChanges();
+    };
+    const items = () => Array.from(root.querySelectorAll<HTMLElement>('.account-item'));
+    const links = (item: HTMLElement) =>
+      Array.from(item.querySelectorAll('a')).map((link) => link.textContent?.trim());
+    return { fixture, root, answer, items, links };
+  }
+
+  it('shows a loading indicator while the accounts load', () => {
+    const { root } = setup();
+    expect(root.querySelector('app-loading-spinner')?.textContent).toContain('Loading your accounts');
+    expect(root.querySelector('app-empty-state')).toBeNull();
+  });
+
+  it('shows individual and joint accounts with their IDs, balances, and statuses', () => {
+    const { answer, items } = setup();
+    answer([account(), account({ id: '1002', type: 'JOINT', balanceCents: 500000 })]);
+
+    const [individual, joint] = items();
+    expect(individual.textContent).toContain('Individual account');
+    expect(individual.textContent).toContain('Account 1001');
+    expect(individual.textContent).toContain('$7,500.00');
+    expect(individual.querySelector('app-account-status-badge')?.textContent).toContain('Approved');
+    expect(individual.textContent).not.toContain('Shared balance');
+
+    expect(joint.textContent).toContain('Joint account');
+    expect(joint.textContent).toContain('$5,000.00');
+    expect(joint.textContent).toContain('Shared balance');
+  });
+
+  it('shows a confirmed zero balance and never shows a missing balance as zero', () => {
+    const { answer, items } = setup();
+    answer([account({ balanceCents: 0 }), account({ id: '1002', balanceCents: null })]);
+    expect(items()[0].textContent).toContain('$0.00');
+    expect(items()[1].textContent).toContain('Balance unavailable');
+    expect(items()[1].textContent).not.toContain('$0.00');
+  });
+
+  it('shows every lifecycle status, and UNKNOWN safely', () => {
+    const { answer, items } = setup();
+    const statuses = ['APPROVED', 'PENDING', 'DENIED', 'CANCELLED', 'UNKNOWN'] as const;
+    answer(statuses.map((status, i) => account({ id: String(1001 + i), status })));
+    const labels = items().map((item) =>
+      item.querySelector('app-account-status-badge')?.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Approved', 'Pending', 'Denied', 'Cancelled', 'Unknown status']);
+  });
+
+  it('offers financial shortcuts with the account ID only for approved accounts', () => {
+    const { answer, items, links } = setup();
+    answer([account(), account({ id: '1002', status: 'PENDING' }), account({ id: '1003', status: 'UNKNOWN' })]);
+    const [approved, pending, unknown] = items();
+
+    expect(links(approved)).toEqual(['View Details', 'Deposit', 'Withdraw', 'Transfer']);
+    const hrefs = Array.from(approved.querySelectorAll('a')).map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '/customer/accounts/1001',
+      '/customer/transactions/deposit?accountId=1001',
+      '/customer/transactions/withdraw?accountId=1001',
+      '/customer/transactions/transfer?accountId=1001',
+    ]);
+
+    for (const item of [pending, unknown]) {
+      expect(links(item)).toEqual(['View Details']);
+      expect(item.textContent).toContain('Financial actions are available only for approved accounts');
+    }
+  });
+
+  it('links to account applications', () => {
+    const { root } = setup();
+    const apply = Array.from(root.querySelectorAll('a')).find((link) =>
+      link.textContent?.includes('Apply for Account'),
+    );
+    expect(apply?.getAttribute('href')).toBe('/customer/applications');
+  });
+
+  it('shows the empty state with an application action when there are no accounts', async () => {
+    const { answer, root } = setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    answer([]);
+
+    const empty = root.querySelector('app-empty-state')!;
+    expect(empty.textContent).toContain('No Bank Accounts');
+    empty.querySelector('button')!.click();
+    expect(navigate).toHaveBeenCalledWith('/customer/applications');
+  });
+
+  it('shows an error, not an empty list, when loading fails, and can try again', () => {
+    const { fixture, root, answer, items } = setup();
+    responses[0].error(new ApiError(0, 'UNKNOWN_ERROR', 'Check your connection.'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('app-error-message')?.textContent).toContain('Check your connection.');
+    expect(root.querySelector('app-empty-state')).toBeNull();
+    expect(items()).toEqual([]);
+
+    root.querySelector<HTMLButtonElement>('.retry')!.click();
+    fixture.detectChanges();
+    expect(getAccounts).toHaveBeenCalledTimes(2);
+    answer([account()]);
+    expect(items().length).toBe(1);
+    expect(root.querySelector('app-error-message')).toBeNull();
+  });
+
+  it('clears the previous accounts when a refresh fails', () => {
+    const { fixture, root, answer, items } = setup();
+    answer([account()]);
+    root.querySelector<HTMLButtonElement>('.refresh')!.click();
+    fixture.detectChanges();
+    responses[1].error(new ApiError(500, 'DATABASE_ERROR', 'Server problem.'));
+    fixture.detectChanges();
+    expect(items()).toEqual([]);
+    expect(root.querySelector('app-error-message')).not.toBeNull();
+  });
+
+  it('refreshes, marks old data while refreshing, and ignores duplicate refreshes', () => {
+    const { fixture, root, answer, items } = setup();
+    answer([account()]);
+    const refresh = root.querySelector<HTMLButtonElement>('.refresh')!;
+
+    refresh.click();
+    fixture.componentInstance.refresh();
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    expect(getAccounts).toHaveBeenCalledTimes(2);
+    expect(refresh.disabled).toBe(true);
+    expect(refresh.textContent?.trim()).toBe('Refreshing…');
+    expect(root.querySelector('.account-list')?.getAttribute('aria-busy')).toBe('true');
+    expect(root.querySelector('app-loading-spinner')?.textContent).toContain('Refreshing');
+
+    answer([account({ balanceCents: 1 })]);
+    expect(refresh.disabled).toBe(false);
+    expect(items()[0].textContent).toContain('$0.01');
+  });
+
+  it('shows an error if the response was dropped because the user changed', () => {
+    const { fixture, root } = setup();
+    responses[0].complete();
+    fixture.detectChanges();
+    expect(root.querySelector('app-error-message')?.textContent).toContain('Your session changed');
+  });
+
+  it('reuses the shared account card and status badge', () => {
+    const { answer, root } = setup();
+    answer([account()]);
+    expect(root.querySelector('app-account-card app-account-status-badge')).not.toBeNull();
+  });
+
+  it('stops the request when the page closes', () => {
+    const { fixture } = setup();
+    fixture.destroy();
+    expect(responses[0].observed).toBe(false);
+  });
+
+  it('shows a safe message for unexpected errors', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AccountService, useValue: { getAccounts: () => throwError(() => new Error('raw')) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(AccountList);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Your accounts could not be loaded.');
+    expect(fixture.nativeElement.textContent).not.toContain('raw');
+  });
+});
+
+describe('customer account routes', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(dashboardLayoutRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+  });
+
+  it('shows the account list at /customer/accounts', async () => {
+    const harness = await RouterTestingHarness.create('/customer/accounts');
+    expect(harness.routeNativeElement?.querySelector('main app-account-list h1')?.textContent).toBe(
+      'My Bank Accounts',
+    );
+    TestBed.inject(HttpTestingController).expectOne('/api/accounts').flush([]);
+  });
+
+  it('keeps the administrator accounts page separate', async () => {
+    const harness = await RouterTestingHarness.create('/admin/accounts');
+    expect(harness.routeNativeElement?.querySelector('app-account-list')).toBeNull();
+    TestBed.inject(HttpTestingController).expectNone('/api/accounts');
+  });
+});

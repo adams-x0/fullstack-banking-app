@@ -1,0 +1,35 @@
+<section class="card" aria-labelledby="actions">
+  <header class="card__header">
+    <h2 class="card__title" id="actions">Quick actions</h2>
+    <a class="btn btn--primary" [routerLink]="accountsUrl"
+      ><app-icon name="wallet" />View accounts</a
+    >
+  </header>
+  <div class="card__body stack">
+    <p id="inactive" class="text-muted text-sm mb-0">These actions aren't available yet.</p>
+    <div class="actions">
+      @for (action of unavailable; track action.icon) {
+        <button
+          type="button"
+          class="btn"
+          aria-disabled="true"
+          [attr.aria-describedby]="action.financial ? 'inactive eligibility' : 'inactive'"
+        >
+          <app-icon [name]="action.icon" />{{ action.label }}
+        </button>
+      }
+    </div>
+    @let data = summary();
+    <p id="eligibility" class="text-sm text-muted">
+      @if (data.state === 'loading') {
+        Checking account eligibility…
+      } @else if (data.state === 'error') {
+        Account eligibility could not be checked.
+      } @else if (data.state === 'loaded' && !data.approved) {
+        You need an approved account for deposits, withdrawals and transfers.
+      } @else {
+        Financial actions are limited to approved accounts.
+      }
+    </p>
+  </div>
+</section>

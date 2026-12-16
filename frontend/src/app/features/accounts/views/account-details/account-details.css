@@ -1,0 +1,48 @@
+:host {
+  display: block;
+}
+
+.back-link {
+  margin-bottom: var(--space-4);
+}
+
+.details {
+  margin-top: var(--space-6);
+}
+
+/* Old details stay visible while refreshing, but dimmed so they do not look freshly verified. */
+.details.is-refreshing {
+  opacity: 0.6;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shared-note,
+.unavailable-note {
+  margin: 0;
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.dates dt {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.dates dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.actions {
+  gap: var(--space-2);
+}

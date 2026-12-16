@@ -1,4 +1,62 @@
-<main>
-  <h1>Access denied</h1>
-  <p>You do not have access to this page.</p>
+<!--
+  SUMMARY (read this first)
+  File: the AccessDenied template (access-denied.html), next to access-denied.ts.
+
+  The "you are not allowed here" page. It always shows a heading and the
+  explanation text, then offers ONE way out, chosen from the visitor's state:
+    1. A known role      -> "Return to Dashboard" link to that role's home page.
+    2. Not signed in     -> "Return to Login" link.
+    3. Signed in, but the role isn't recognised -> a short note and a
+       "Log Out" button, so they can recover without being sent to a
+       protected page.
+  If signing out fails, a second message explains that below the buttons.
+-->
+
+<!-- <main> marks the page's main content for screen readers. aria-labelledby
+     names it after the heading whose id matches (they must be identical). -->
+<main class="access-denied" aria-labelledby="access-denied-title">
+  <p class="error-code">403</p>
+  <h1 id="access-denied-title">Access Denied</h1>
+
+  <!-- Use the shared component to display safe, frontend-defined text. -->
+  <!-- [message]="message" passes the explanation text from access-denied.ts DOWN
+         into the component. -->
+  <app-error-message [message]="message" />
+
+  <div class="actions">
+    <!-- dashboardUrl() is the role's home URL, or null. @if runs its block only
+             for a real value, and `as dashboard` names it. -->
+    @if (dashboardUrl(); as dashboard){
+      <!-- RouterLink keeps navigation inside Angular and runs the route guards. -->
+      <a class="action" [routerLink]="dashboard">Return to Dashboard</a>
+    } @else if (!isAuthenticated()){
+      <!-- No dashboard and nobody signed in: send them to log in.
+                 `!` means "not". -->
+      <a class="action" [routerLink]="loginUrl">Return to Login</a>
+    } @else {
+    <!-- An authenticated user with an unknown role has a way to recover without being sent back to a protected route. -->
+      <p class="recovery-note">
+        We couldn't determine your dashboard. Log out and sign in again, or contact an administrator if the problem continues.
+      </p>
+
+      <!-- (click)="logout()" runs logout() in access-denied.ts when clicked.
+                 type="button" stops it acting as a form submit button.
+                 [disabled] blocks extra clicks while sign-out is running. The {{ }}
+                 part is a ternary: `a ? b : c` shows b when a is true, otherwise c. -->
+      <button
+        class="action"
+        type="button"
+        [disabled]="signingOut()"
+        (click)="logout()"
+      >
+        {{ signingOut() ? 'Logging out...' : 'Log Out' }}
+      </button>
+    }
+  </div>
+
+  <!-- recoveryError() is the sign-out failure text, or '' for none. `as error`
+         names it, and that name is what we pass on. -->
+  @if (recoveryError(); as error) {
+    <app-error-message [message]="error" />
+  }
 </main>

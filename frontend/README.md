@@ -8,6 +8,8 @@ See the [design system](docs/design-system.md) for colours, typography, and the 
 
 See [navigation](docs/navigation.md) for the role-based sidebar, header, and session.
 
+See [bank accounts](docs/accounts.md) for the account service, models, and data rules.
+
 ## Local development
 
 In one PowerShell terminal, start Spring Boot from `backend/`. Set up the database as described in the [backend README](../backend/README.md).
@@ -102,3 +104,4 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
