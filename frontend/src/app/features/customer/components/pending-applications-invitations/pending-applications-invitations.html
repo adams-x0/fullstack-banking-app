@@ -1,0 +1,70 @@
+<section class="card" aria-labelledby="applications">
+  @let data = summary();
+  <header class="card__header">
+    <h2 class="card__title" id="applications">Pending applications</h2>
+    @if (data.state === 'loaded') {
+      <strong>{{ data.pending.length }}</strong>
+    }
+  </header>
+  <div class="card__body stack">
+    @switch (data.state) {
+      @case ('loading') {
+        <app-loading-spinner label="Loading applications" size="small" />
+      }
+      @case ('error') {
+        <p>Retry accounts above to see pending applications.</p>
+      }
+      @case ('loaded') {
+        @for (account of data.pending.slice(0, 3); track account.id) {
+          <div class="cluster justify-between">
+            <div>
+              <a [routerLink]="[accountsUrl, account.id]"
+                >{{ account.type | titlecase }} account {{ account.id }}</a
+              >
+              @if (account.appliedAt) {
+                <div class="text-sm text-muted">
+                  Applied {{ account.appliedAt | date: 'mediumDate' }}
+                </div>
+              }
+            </div>
+            <app-account-status-badge [status]="account.status" />
+          </div>
+        } @empty {
+          <p>No pending applications.</p>
+        }
+        @if (data.pending.length > 3) {
+          <a [routerLink]="accountsUrl">View all accounts</a>
+        }
+      }
+    }
+  </div>
+</section>
+<section class="card" aria-labelledby="invitations">
+  @let invites = invitations();
+  <header class="card__header">
+    <h2 class="card__title" id="invitations">Joint account invitations</h2>
+    @if (invites.state === 'loaded') {
+      <strong>{{ invites.pending.length }}</strong>
+    }
+  </header>
+  <div class="card__body stack">
+    @switch (invites.state) {
+      @case ('unavailable') {
+        <p class="text-muted">Invitations aren't available on the dashboard yet.</p>
+      }
+      @case ('loading') {
+        <app-loading-spinner label="Loading invitations" size="small" />
+      }
+      @case ('error') {
+        <app-error-message message="We couldn't load your invitations." />
+      }
+      @case ('loaded') {
+        @for (invite of invites.pending.slice(0, 3); track invite.accountId) {
+          <p>Invitation from {{ invite.applicantUsername }} for account {{ invite.accountId }}</p>
+        } @empty {
+          <p>No pending invitations.</p>
+        }
+      }
+    }
+  </div>
+</section>

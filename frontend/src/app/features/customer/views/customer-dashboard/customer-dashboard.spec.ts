@@ -1,0 +1,113 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../../../app.routes';
+import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
+import { SessionService } from '../../../../core/services/session.service';
+import { dashboardLayoutRoutes } from '../../../../layouts/dashboard-layout/dashboard-layout.routes';
+import { CustomerDashboard } from './customer-dashboard';
+
+const customer = { userId: 7, username: 'ash', role: 'CUSTOMER' } as const;
+const row = {
+  accountId: 42,
+  accountType: 'JOINT',
+  status: 'PENDING',
+  appliedBy: 7,
+  balance: 50,
+  appliedAt: '2026-06-10T12:00:00Z',
+};
+
+describe('CustomerDashboard', () => {
+  let http: HttpTestingController;
+  let session: SessionService;
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(dashboardLayoutRoutes),
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    session = TestBed.inject(SessionService);
+    session.setUser(customer);
+  });
+  afterEach(() => http.verify());
+
+  it('shares one read inside the lazy layout and refreshes on return', async () => {
+    const harness = await RouterTestingHarness.create('/customer');
+    const root = harness.routeNativeElement!;
+    expect(root.matches('app-dashboard-layout')).toBe(true);
+    expect(root.querySelector('app-customer-profile-summary')?.textContent).toContain(
+      'Welcome back, ash',
+    );
+    expect(root.querySelector('app-customer-quick-actions')).toBeTruthy();
+    http.expectOne('/api/accounts').flush([row]);
+    await harness.fixture.whenStable();
+    expect(
+      root.querySelector('app-customer-account-overview app-account-card')?.textContent,
+    ).toContain('42');
+    expect(root.querySelector('app-pending-applications-invitations')?.textContent).toContain(
+      'Joint account 42',
+    );
+    await harness.navigateByUrl('/customer/accounts/42');
+    http.expectOne('/api/accounts/42').flush(row);
+    await harness.navigateByUrl('/customer/dashboard');
+    http.expectOne('/api/accounts').flush([]);
+    await harness.fixture.whenStable();
+    expect(root.textContent).toContain('No accounts yet');
+  });
+
+  it('keeps the profile and actions through loading, failure and retry', async () => {
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('app-loading-spinner')).toBeTruthy();
+    http
+      .expectOne('/api/accounts')
+      .flush('internal exception', { status: 500, statusText: 'Error' });
+    await fixture.whenStable();
+    expect(root.textContent).toContain('Welcome back, ash');
+    expect(root.textContent).toContain('Quick actions');
+    expect(root.textContent).toContain('Retry accounts above');
+    expect(root.textContent).not.toContain('internal exception');
+    root.querySelector<HTMLButtonElement>('app-customer-account-overview button')!.click();
+    fixture.detectChanges();
+    http.expectOne('/api/accounts').flush([]);
+    await fixture.whenStable();
+    expect(root.textContent).toContain('No accounts yet');
+  });
+
+  it('cancels reads when the session changes and hides customer data on logout', async () => {
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    const old = http.expectOne('/api/accounts');
+    session.setUser({ ...customer, userId: 8, username: 'sam' });
+    fixture.detectChanges();
+    expect(old.cancelled).toBe(true);
+    http.expectOne('/api/accounts').flush([row]);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Joint account 42');
+    session.clear();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('42');
+    expect(fixture.nativeElement.textContent).not.toContain('sam');
+  });
+
+  it('does not read accounts for other roles', () => {
+    session.setUser({ ...customer, role: 'EMPLOYEE' });
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-customer-profile-summary')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('A customer session is required');
+    http.expectNone('/api/accounts');
+  });
+});
+
+it('leaves the unguarded dashboard out of production routing', async () => {
+  TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+  const harness = await RouterTestingHarness.create('/customer/dashboard');
+  expect(harness.routeNativeElement?.matches('app-not-found')).toBe(true);
+});

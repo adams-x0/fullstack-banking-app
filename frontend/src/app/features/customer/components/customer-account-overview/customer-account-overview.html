@@ -1,0 +1,59 @@
+<section class="stack" aria-labelledby="overview">
+  <div class="cluster justify-between">
+    <h2 class="mb-0" id="overview">Account overview</h2>
+    <a class="btn btn--secondary btn--sm" [routerLink]="accountsUrl">View all accounts</a>
+  </div>
+  @let data = summary();
+  @switch (data.state) {
+    @case ('loading') {
+      <app-loading-spinner label="Loading accounts" />
+    }
+    @case ('error') {
+      <div class="surface cluster justify-between">
+        <span>Account summary unavailable</span>
+        <button class="btn btn--secondary" type="button" (click)="retry.emit()">
+          Retry accounts
+        </button>
+      </div>
+    }
+    @case ('loaded') {
+      <dl class="metrics">
+        <div class="stat-card balance">
+          <dt>Combined approved balance</dt>
+          <dd class="stat-card__value">{{ data.balance }}</dd>
+        </div>
+        <div class="stat-card">
+          <dt>Total accounts</dt>
+          <dd class="stat-card__value">{{ data.accounts.length }}</dd>
+        </div>
+        <div class="stat-card">
+          <dt>Approved</dt>
+          <dd class="stat-card__value">{{ data.approved }}</dd>
+        </div>
+        <div class="stat-card">
+          <dt>Pending</dt>
+          <dd class="stat-card__value">{{ data.pending.length }}</dd>
+        </div>
+      </dl>
+      @if (data.accounts.length) {
+        <div class="preview">
+          @for (card of preview(); track card.id) {
+            <div class="stack stack--sm">
+              <app-account-card [account]="card" />
+              <a
+                [routerLink]="[accountsUrl, card.id]"
+                [attr.aria-label]="'View details for account ' + card.id"
+                >View details</a
+              >
+            </div>
+          }
+        </div>
+      } @else {
+        <app-empty-state
+          title="No accounts yet"
+          description="Your accounts will appear here once you apply."
+        />
+      }
+    }
+  }
+</section>
