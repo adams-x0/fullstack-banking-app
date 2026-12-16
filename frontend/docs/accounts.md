@@ -67,7 +67,7 @@ ngOnInit() {
 - **Refresh** keeps the old cards visible but faded (`aria-busy`) and ignores extra clicks while a request is running. A failed refresh clears the old accounts so stale balances are not shown.
 - **Cards** reuse the shared `AccountCard` and status badge. Joint accounts show a "Shared balance" note.
 - **Actions:** View Details for every account. Deposit, Withdraw and Transfer only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read.
-- **Filtering:** `filter` is a public signal (`(account) => boolean`) ready for a future search or filter bar.
+- **Search and filters:** see "Account search and filters" below.
 - **Not visible in the browser yet:** dashboard routes are mounted only once route guards exist.
 
 
@@ -104,3 +104,26 @@ ngOnInit() {
 | Other owners: not shown | the backend doesn't send them |
 
 Ownership status (who owns the account) is separate from the account's lifecycle status (Pending, Approved, …). Add owner details only when the backend starts sending them.
+
+
+## Account search and filters
+
+The account list has a search box and two filters (`components/account-filters/`). Filtering runs in the browser on the accounts already loaded by `getAccounts()`: changing a filter never calls the API.
+
+| Criterion | Values | Rule |
+|---|---|---|
+| Search | full or partial account ID | spaces before/after are ignored; blank = no search; compared as text, so long IDs never lose digits |
+| Account type | All, Individual, Joint | |
+| Account status | All, Pending, Approved, Denied, Cancelled | an `UNKNOWN` status appears only under All, never under Approved |
+
+- All criteria apply together (AND). "Showing X of Y accounts" is announced to screen readers when it changes.
+- Each active criterion has its own clear (×) button; **Reset Filters** restores `DEFAULT_ACCOUNT_FILTER`.
+- **No Bank Accounts** = the customer has none (filters hidden). **No Matching Accounts** = filters hide every account (with Reset Filters). A loading failure shows the error, never either empty state.
+- Filters are kept across Refresh and Try again, live only in memory (no browser storage), and are gone when the page closes, e.g. on logout.
+- The customer dashboard loads its own accounts, so filtering never changes dashboard totals.
+
+Usage:
+
+    <app-account-filters [(filter)]="criteria" [total]="accounts().length" [matching]="items().length" />
+
+The logic is plain functions in `utils/account-filter.utils.ts` (`filterAccounts`, `matchesSearch`, `matchesAccountType`, `matchesAccountStatus`, `hasActiveFilters`), with no Angular, so it can be reused on other pages.

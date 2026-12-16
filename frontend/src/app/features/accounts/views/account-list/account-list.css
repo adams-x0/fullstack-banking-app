@@ -2,6 +2,12 @@
   display: block;
 }
 
+.filters,
+.no-matches {
+  display: block;
+  margin-top: var(--space-6);
+}
+
 .account-list {
   --grid-min: 18rem;
   padding: 0;
