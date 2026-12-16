@@ -49,7 +49,22 @@ describe('PendingApplicationsInvitations', () => {
     show({ state: 'loaded', pending: [] });
     expect(panel.textContent).toContain('No pending invitations');
     expect(panel.querySelector('strong')?.textContent).toBe('0');
-    show({ state: 'loaded', pending: [{ accountId: 7, applicantUsername: 'lee' }] });
+    show({
+      state: 'loaded',
+      pending: [
+        {
+          accountId: 7,
+          applicantUsername: 'lee',
+          applicantId: 2,
+          invitedAt: '2026-04-02T12:00:00',
+          accountStatus: 'PENDING',
+          ownershipStatus: 'INVITED',
+          accountType: 'JOINT',
+        },
+      ],
+    });
+    expect(panel.textContent).toContain('Apr 2, 2026');
+    expect(panel.querySelector('a')?.getAttribute('href')).toBe('/customer/invitations');
     expect(panel.querySelector('strong')?.textContent).toBe('1');
     expect(panel.textContent).toContain('lee');
   });

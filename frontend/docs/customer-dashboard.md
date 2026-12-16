@@ -12,10 +12,10 @@ The dashboard reads the customer from `SessionService.user()`. Login populates t
 
 | Component | Responsibility |
 | --- | --- |
-| CustomerDashboard | Owns an Angular RxJS resource keyed by customer ID. Shares one computed summary across sections. A new visit reloads accounts. A changed session or destroyed view cancels the previous read. |
+| CustomerDashboard | Owns separate account and invitation resources keyed by customer ID. A new visit reloads both lists once. Changing customer or leaving the view cancels outstanding reads. |
 | CustomerProfileSummary | Greets the user by username and displays the role label and shared user icon. A blank username gets a generic greeting. The session contract provides no personal names or email. |
 | CustomerAccountOverview | Displays counts, approved balance and up to three AccountCards in service order. Links to the list and individual details. Emits retry to the parent. |
-| CustomerQuickActions | Links to the account list. Shows disabled destinations with shared icons and keyboard-accessible explanations. |
+| CustomerQuickActions | Links to accounts and invitations, including when the customer has no approved accounts. Shows disabled destinations with shared icons and keyboard-accessible explanations. |
 | PendingApplicationsInvitations | Shows pending accounts with AccountStatusBadge, type, application date when present and detail links. Accepts independent invitation state. Both previews show up to three items and the full count when loaded. |
 
 ### Accounts and balances
@@ -30,15 +30,20 @@ PENDING accounts represent applications in progress, including joint accounts vi
 
 Account loading uses LoadingSpinner. Empty results show zero totals, EmptyState and no pending applications. A failed request keeps the profile, navigation and invitations independent. The global interceptor supplies the error banner. The overview offers one retry for all account-dependent sections without repeating the server error. Eligibility remains unknown while loading or after a failure.
 
-Within the prepared route tree, `/customer/accounts` and `/customer/accounts/:id` render the existing list and detail views. All other quick actions remain disabled because their routes resolve to RouteUnavailable.
+Within the prepared route tree, `/customer/accounts` and `/customer/accounts/:id` render the existing list and detail views. Both the invitation preview and quick actions link to `/customer/invitations` using APP_ROUTES. The following destinations still resolve to RouteUnavailable and stay disabled.
 
 | Destination under /customer | Integration still needed |
 | --- | --- |
 | transactions/deposit, transactions/withdraw, transactions/transfer | Enable links only with an eligible approved account and a real destination. Confirm account selection with the transaction owner. |
 | applications/individual, applications/joint | Link to each form once implemented. |
-| invitations | Connect the invitation service and management view once implemented. |
 
-Use APP_ROUTES for future links. The dashboard performs no writes. The backend already provides `GET /api/accounts/invitations`. There is no frontend invitation service or model yet. Bind the future service's pending results to the component's typed `invitations` input, mapping accountId and applicantUsername. The default unavailable state shows no count. Loading uses LoadingSpinner, an independent failure uses ErrorMessage, and only a loaded empty array shows zero. Coordinate inline error handling with the interceptor and add the management link when available.
+### Joint invitations
+
+The applications feature owns the invitation models, InvitationService, the pendingInvitations resource helper and the lazy JointInvitations view. Each view reads `GET /api/accounts/invitations` once per customer visit. Spring returns pending joint accounts where the signed-in customer's ownership is INVITED. The dashboard shows the count, applicant usernames, account IDs and invitation dates. Unavailable, loading and failed reads show no count. Only a successful empty list displays zero. Invitation retry leaves account data untouched.
+
+Only the management view submits decisions. ConfirmationDialog identifies the applicant and account. InvitationService sends a bodyless POST to `/api/accounts/invitations/{accountId}/accept` or `/api/accounts/invitations/{accountId}/decline`. The session identifies the customer. The existing CSRF interceptor supplies the header and the error interceptor normalizes failures for inline display.
+
+While saving, the view locks all decision buttons. A successful response changes ownership to ACCEPTED or DECLINED and leaves the account PENDING. The view refreshes the list. On a conflict or uncertain outcome, refresh the list before deciding again. No write is automatically retried. Returning to the dashboard reloads both lists so accepted ownership can appear among pending accounts.
 
 ## Verification
 

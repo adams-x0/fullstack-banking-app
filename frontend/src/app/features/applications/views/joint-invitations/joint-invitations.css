@@ -1,0 +1,15 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.container {
+  max-inline-size: 48rem;
+}
+a {
+  align-self: flex-start;
+}
+@media (max-width: 767px) {
+  .card__footer button {
+    flex: 1;
+  }
+}

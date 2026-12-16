@@ -14,7 +14,7 @@ Angular uses path-based routes. The root hosts the global dismissible notificati
 
 ## Prepared dashboard hierarchy
 
-The following routes are inactive in production. Tests mount them in an isolated router. Their current destinations use Route Unavailable and make no banking requests.
+The following routes are inactive in production. Tests mount them in an isolated router. The customer dashboard, accounts, account details and joint invitations have real views. Customer application and transaction routes still render Route Unavailable.
 
 ```text
 Dashboard Layout (no path segment)
