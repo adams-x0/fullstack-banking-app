@@ -1,11 +1,14 @@
 import { Routes } from '@angular/router';
-
-const unavailable = () =>
-  import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
+import { pageTitle } from '../../core/constants/branding';
 
 export const customerRoutes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-  { path: 'dashboard', title: 'Customer dashboard', loadComponent: unavailable },
+  {
+    path: 'dashboard',
+    title: pageTitle('Customer dashboard'),
+    loadComponent: () =>
+      import('./views/customer-dashboard/customer-dashboard').then((m) => m.CustomerDashboard),
+  },
   {
     path: 'accounts',
     loadChildren: () => import('../accounts/accounts.routes').then((m) => m.customerAccountsRoutes),
@@ -15,7 +18,14 @@ export const customerRoutes: Routes = [
     loadChildren: () =>
       import('../applications/applications.routes').then((m) => m.applicationsRoutes),
   },
-  { path: 'invitations', title: 'Invitations', loadComponent: unavailable },
+  {
+    path: 'invitations',
+    title: pageTitle('Joint account invitations'),
+    loadComponent: () =>
+      import('../applications/views/joint-invitations/joint-invitations').then(
+        (m) => m.JointInvitations,
+      ),
+  },
   {
     path: 'transactions',
     loadChildren: () =>

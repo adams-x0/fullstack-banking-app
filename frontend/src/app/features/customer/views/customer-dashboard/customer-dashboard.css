@@ -1,0 +1,9 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .stack {
+    gap: var(--space-6);
+  }
+}
