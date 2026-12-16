@@ -50,20 +50,32 @@
   <div class="card__body stack">
     @switch (invites.state) {
       @case ('unavailable') {
-        <p class="text-muted">Invitations aren't available on the dashboard yet.</p>
+        <p class="text-muted">Invitations aren't available right now.</p>
       }
       @case ('loading') {
         <app-loading-spinner label="Loading invitations" size="small" />
       }
       @case ('error') {
         <app-error-message message="We couldn't load your invitations." />
+        <div>
+          <button class="btn btn--secondary" type="button" (click)="retryInvitations.emit()">
+            Retry invitations
+          </button>
+        </div>
       }
       @case ('loaded') {
         @for (invite of invites.pending.slice(0, 3); track invite.accountId) {
-          <p>Invitation from {{ invite.applicantUsername }} for account {{ invite.accountId }}</p>
+          <div>
+            <strong>{{ invite.applicantUsername }}</strong> invited you to join account
+            {{ invite.accountId }}.
+            <div class="text-sm text-muted">
+              Invited {{ invite.invitedAt | date: 'mediumDate' }}
+            </div>
+          </div>
         } @empty {
           <p>No pending invitations.</p>
         }
+        <a [routerLink]="invitationsUrl">Manage invitations</a>
       }
     }
   </div>

@@ -10,6 +10,7 @@ import { dashboardLayoutRoutes } from '../../../../layouts/dashboard-layout/dash
 import { CustomerDashboard } from './customer-dashboard';
 
 const customer = { userId: 7, username: 'ash', role: 'CUSTOMER' } as const;
+const invitationsUrl = '/api/accounts/invitations';
 const row = {
   accountId: 42,
   accountType: 'JOINT',
@@ -45,7 +46,20 @@ describe('CustomerDashboard', () => {
     );
     expect(root.querySelector('app-customer-quick-actions')).toBeTruthy();
     http.expectOne('/api/accounts').flush([row]);
+    http.expectOne(invitationsUrl).flush([
+      {
+        accountId: 9,
+        applicantId: 3,
+        applicantUsername: 'lee',
+        ownershipStatus: 'INVITED',
+        accountType: 'JOINT',
+        accountStatus: 'PENDING',
+        invitedAt: '2026-02-01T12:00:00Z',
+      },
+    ]);
     await harness.fixture.whenStable();
+    expect(root.textContent).toContain('lee invited you');
+    expect(root.querySelector('#invitations + strong')?.textContent).toBe('1');
     expect(
       root.querySelector('app-customer-account-overview app-account-card')?.textContent,
     ).toContain('42');
@@ -55,6 +69,7 @@ describe('CustomerDashboard', () => {
     await harness.navigateByUrl('/customer/accounts/42');
     http.expectOne('/api/accounts/42').flush(row);
     await harness.navigateByUrl('/customer/dashboard');
+    http.expectOne(invitationsUrl).flush([]);
     http.expectOne('/api/accounts').flush([]);
     await harness.fixture.whenStable();
     expect(root.textContent).toContain('No accounts yet');
@@ -65,6 +80,7 @@ describe('CustomerDashboard', () => {
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('app-loading-spinner')).toBeTruthy();
+    http.expectOne(invitationsUrl).flush([]);
     http
       .expectOne('/api/accounts')
       .flush('internal exception', { status: 500, statusText: 'Error' });
@@ -84,9 +100,12 @@ describe('CustomerDashboard', () => {
     const fixture = TestBed.createComponent(CustomerDashboard);
     fixture.detectChanges();
     const old = http.expectOne('/api/accounts');
+    const oldInvites = http.expectOne(invitationsUrl);
     session.setUser({ ...customer, userId: 8, username: 'sam' });
     fixture.detectChanges();
     expect(old.cancelled).toBe(true);
+    expect(oldInvites.cancelled).toBe(true);
+    http.expectOne(invitationsUrl).flush([]);
     http.expectOne('/api/accounts').flush([row]);
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Joint account 42');
@@ -96,6 +115,36 @@ describe('CustomerDashboard', () => {
     expect(fixture.nativeElement.textContent).not.toContain('sam');
   });
 
+  it('retries invitation errors without reloading pending applications', async () => {
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/accounts').flush([row]);
+    http.expectOne(invitationsUrl).flush('private', { status: 503, statusText: 'Offline' });
+    await fixture.whenStable();
+    expect(root.textContent).toContain('Joint account 42');
+    expect(root.textContent).not.toContain('private');
+    expect(root.querySelector('#invitations + strong')).toBeNull();
+    root.querySelector<HTMLButtonElement>('app-pending-applications-invitations button')!.click();
+    fixture.detectChanges();
+    http.expectOne(invitationsUrl).flush([]);
+    await fixture.whenStable();
+    expect(root.textContent).toContain('No pending invitations');
+  });
+
+  it('distinguishes a missing invitation endpoint from an empty list', async () => {
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    http.expectOne('/api/accounts').flush([]);
+    http.expectOne(invitationsUrl).flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.textContent).toContain("Invitations aren't available");
+    expect(root.textContent).not.toContain('No pending invitations');
+    expect(root.querySelector('#invitations + strong')).toBeNull();
+    expect(root.textContent).toContain('No pending applications');
+  });
+
   it('does not read accounts for other roles', () => {
     session.setUser({ ...customer, role: 'EMPLOYEE' });
     const fixture = TestBed.createComponent(CustomerDashboard);
@@ -103,6 +152,7 @@ describe('CustomerDashboard', () => {
     expect(fixture.nativeElement.querySelector('app-customer-profile-summary')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('A customer session is required');
     http.expectNone('/api/accounts');
+    http.expectNone(invitationsUrl);
   });
 });
 

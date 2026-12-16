@@ -31,14 +31,16 @@ describe('application routes', () => {
     expect(routes.at(-1)?.path).toBe('**');
   });
 
-  it.each(['/customer/accounts/42', '/employee/customers', '/admin/transactions/transfer'])(
-    'keeps the prepared dashboard destination %s inactive in production',
-    async (url) => {
-      const harness = await RouterTestingHarness.create(url);
-      expect(harness.routeNativeElement?.matches('app-not-found')).toBe(true);
-      expect(TestBed.inject(Router).url).toBe(url);
-    },
-  );
+  it.each([
+    '/customer/accounts/42',
+    '/customer/invitations',
+    '/employee/customers',
+    '/admin/transactions/transfer',
+  ])('keeps the prepared dashboard destination %s inactive in production', async (url) => {
+    const harness = await RouterTestingHarness.create(url);
+    expect(harness.routeNativeElement?.matches('app-not-found')).toBe(true);
+    expect(TestBed.inject(Router).url).toBe(url);
+  });
 });
 
 describe('prepared dashboard routes in a test-only router', () => {
@@ -57,11 +59,18 @@ describe('prepared dashboard routes in a test-only router', () => {
     expect(TestBed.inject(Router).url).toBe(destination);
   });
 
+  it('loads invitations in the prepared dashboard layout', async () => {
+    const harness = await RouterTestingHarness.create('/customer/invitations');
+    expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+    expect(
+      harness.routeNativeElement?.querySelector('main app-joint-invitations h1')?.textContent,
+    ).toBe('Joint account invitations');
+  });
+
   it.each([
     ['/customer/applications', 'Applications'],
     ['/customer/applications/individual', 'Individual application'],
     ['/customer/applications/joint', 'Joint application'],
-    ['/customer/invitations', 'Invitations'],
     ['/customer/transactions', 'Transactions'],
     ['/customer/transactions/deposit', 'Deposit'],
     ['/customer/transactions/withdraw', 'Withdraw'],
