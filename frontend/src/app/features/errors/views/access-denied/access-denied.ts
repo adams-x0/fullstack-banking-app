@@ -45,6 +45,9 @@ export class AccessDenied {
     // The session service, supplied by Angular. `private` keeps it out of the
   // template. `readonly` means the property can't be reassigned.
   private readonly session = inject(SessionService);
+  // An unconfirmed backend logout is reported through this signal.
+  // The page's recoveryError still handles a rejected recovery action.
+  protected readonly logoutError = this.session.logoutError
 
     // The URL of the login page. `protected` lets the template read it but hides
   // it from other code.
@@ -66,15 +69,17 @@ export class AccessDenied {
 
   // The signed-in user's home page, or null when there isn't a trustworthy one.
   // `computed` re-runs by itself whenever the session's role changes.
-  protected readonly dashboardUrl = computed(() => {
-    // The current user's role, as the session knows it.
-    const role = this.session.role();
+  protected readonly dashboardUrl = computed(
+    () => {
+      if (!this.isAuthenticated()) return null;
+      // The current user's role, as the session knows it.
+      const role = this.session.role();
 
-    // Check the runtime value before looking up a URL. A missing or unexpected
-    // role takes the session-recovery path instead of opening a protected route.
-    // `||` means "or": true when the role is any of the three known ones.
-    if (role === 'CUSTOMER' || role === 'EMPLOYEE' || role === 'ADMIN') {
-      return ROLE_HOME[role]
+      // Check the runtime value before looking up a URL. A missing or unexpected
+      // role takes the session-recovery path instead of opening a protected route.
+      // `||` means "or": true when the role is any of the three known ones.
+      if (role === 'CUSTOMER' || role === 'EMPLOYEE' || role === 'ADMIN') {
+        return ROLE_HOME[role]
     }
 
     return null;

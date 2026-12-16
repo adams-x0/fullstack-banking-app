@@ -10,7 +10,7 @@
     [collapsed]="railMode()"
     [roleLabel]="roleLabel()"
     [brandName]="brandName()"
-    [showLogout]="session.isAuthenticated()"
+    [showLogout]="showProtectedContent()"
     [attr.inert]="isMobile() && !drawerOpen() ? '' : null"
     (navigated)="onNavigated()"
     (logoutRequested)="logout()"
@@ -24,17 +24,49 @@
   <div class="shell-content" [attr.inert]="isMobile() && drawerOpen() ? '' : null">
     <app-header
       [brandName]="brandName()"
-      [userName]="session.user()?.username ?? null"
+      [userName]="userName()"
       [roleLabel]="roleLabel()"
       [navExpanded]="navExpanded()"
       [mobile]="isMobile()"
       (menuToggle)="toggleNavigation()"
     >
-      <ng-content select="[dashboard-navigation]" />
+      @if (showProtectedContent()) {
+        <ng-content select="[dashboard-navigation]" />
+      }
     </app-header>
 
     <main #content id="dashboard-layout-main" tabindex="-1">
-      <router-outlet />
+      @if (logoutPending()) {
+        <!-- The spinner already announces its label with role="status". -->
+         <app-loading-spinner label="Logging out..." />
+      } @else if (logoutUnconfirmed()){
+        @if (session.logoutError(); as message) {
+          <app-error-message [message]="message" />
+        }
+
+        <!-- Retrying is a deliberate action and opens the dialog again -->
+         <button class="btn" type="button" (click)="logout()">Retry logout</button>
+      } @else if (logoutNavigationError(); as message) {
+        <app-error-message [message]="message" />
+        <a [routerLink]="loginUrl">Return to sign in</a>
+      }
+
+      <!-- Remove the routed view while sign-out is pending or uncertain. -->
+       @if (showProtectedContent()) {
+        <router-outlet />
+       }
     </main>
   </div>
 </div>
+
+<!-- Keep the dialog mounted. Its open input controls showModal() ad close(). -->
+ <app-confirmation-dialog
+  [open]="logoutDialogOpen()"
+  title="Confirm Logout"
+  message="Are you sure you want to log out of your banking session?"
+  confirmLabel="Log Out"
+  cancelLabel="Cancel"
+  tone="danger"
+  (confirmed)="confirmLogout()"
+  (cancelled)="cancelLogout()"
+ />

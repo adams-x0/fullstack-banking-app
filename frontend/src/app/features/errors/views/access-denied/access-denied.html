@@ -54,9 +54,8 @@
     }
   </div>
 
-  <!-- recoveryError() is the sign-out failure text, or '' for none. `as error`
-         names it, and that name is what we pass on. -->
-  @if (recoveryError(); as error) {
+<!-- Show a page-level recovery failure or the service's logout message. -->>
+  @if (recoveryError() || logoutError(); as error) {
     <app-error-message [message]="error" />
   }
 </main>
