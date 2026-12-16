@@ -62,3 +62,18 @@ Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is i
 From `frontend/`, run `npm.cmd start` and open the dev server URL. Visit `/` and verify it redirects to `/login`. Open or refresh `/login`, `/register`, `/access-denied`, `/not-found`, and `/missing/example?source=test`. Check that only the auth paths use Public Layout and that the unknown URL stays in the address bar. Follow the Not Found sign-in link and use Back and Forward. At 320px, tab to the skip link and verify it becomes visible and moves focus into the main landmark. Test an inactive path such as `/customer/accounts/42` and expect Not Found. The unit suite verifies that the root notification persists across route changes and can be dismissed.
 
 For deployment, configure the hosting server to serve Angular's `index.html` for frontend paths while forwarding `/api/**` to Spring Boot and continuing to serve static assets. The development server's refresh behavior does not validate production hosting.
+
+## Access denied
+`/access-denied` displays a 403 permission message. The role guard can send
+an authenticated user here when their role does not permit a protected route.
+
+The page reads the current session state. It uses `ROLE_HOME` for the
+**Return to Dashboard** link and `/login` for signed-out users. If an
+authenticated user has a missing or unsupported role, the page offers a
+**Log Out** action through `SessionService`. Rendering the page alone
+preserves the session.
+
+Keep API failures in context. A 401 follows the authentication flow.
+A CSRF failure or an operation-specific 403 stays with the relevant
+request or feature. An HTTP 403 alone does not trigger a redirect to
+`/access-denied`.

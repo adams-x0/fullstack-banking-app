@@ -21,7 +21,7 @@ describe('application routes', () => {
   });
 
   it.each([
-    ['/access-denied', 'Access denied'],
+    ['/access-denied', 'Access Denied'],
     ['/not-found', 'Page not found'],
     ['/unknown/path?source=test', 'Page not found'],
   ])('renders the error destination at %s without rewriting the URL', async (url, heading) => {
