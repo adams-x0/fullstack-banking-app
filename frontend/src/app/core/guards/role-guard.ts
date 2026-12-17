@@ -1,50 +1,32 @@
-import { CanActivateChildFn } from '@angular/router';
-
 import { inject } from '@angular/core';
+import { CanActivateChildFn, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { APP_ROUTES } from '../constants/app-routes';
+import type { UserRole } from '../models/user-role.model';
 import { SessionService } from '../services/session.service';
-import { Router } from '@angular/router';
+
+// Both child guards can start together. Wait for the same session check as authGuard.
+function requireRole(required: UserRole): CanActivateChildFn {
+  return (_, state) => {
+    const router = inject(Router);
+    return inject(SessionService)
+      .getRole()
+      .pipe(
+        map(
+          (role) =>
+            role === required ||
+            router.createUrlTree([APP_ROUTES.accessDenied], {
+              queryParams: { returnUrl: state.url },
+            }),
+        ),
+      );
+  };
+}
+
+export const employeeGuard = requireRole('EMPLOYEE');
+export const customerGuard = requireRole('CUSTOMER');
+export const adminGuard = requireRole('ADMIN');
 
 export const roleGuard: CanActivateChildFn = (childRoute, state) => {
   return true;
-};
-
-export const employeeGuard: CanActivateChildFn = (childRoute, state) => {
-  //return toSignal(inject(AuthService).getCurrentUserRole()) == "Employee";
-
-
-  //TODO: find some way to only call for role once?
-  //TODO: should I use const here? or what's standard way to read observable?
-  /*
-  const foobar = toSignal(inject(AuthService).getCurrentUserRole());
-  return foobar() == 'EMPLOYEE'; //TODO: use enumerated type in user-role.model.ts?
-  */
-  if (inject(SessionService).role() == 'EMPLOYEE') {
-    return true;
-  }
-  const router = inject(Router);
-  return router.createUrlTree(['/access-denied'], {queryParams: {returnUrl: state.url}})
-};
-
-export const customerGuard: CanActivateChildFn = (childRoute, state) => {
-  /*
-  const foobar = toSignal(inject(AuthService).getCurrentUserRole());
-  return foobar() == 'CUSTOMER'; //TODO: use enumerated type in user-role.model.ts
-  */
-  if (inject(SessionService).role() == 'CUSTOMER') {
-    return true;
-  }
-  const router = inject(Router);
-  return router.createUrlTree(['/access-denied'], {queryParams: {returnUrl: state.url}})
-};
-
-export const adminGuard: CanActivateChildFn = (childRoute, state) => {
-  /*
-  const foobar = toSignal(inject(AuthService).getCurrentUserRole());
-  return foobar() == 'ADMIN'; //TODO: use enumerated type in user-role.model.ts
-  */
-  if (inject(SessionService).role() == 'ADMIN') {
-    return true;
-  }
-  const router = inject(Router);
-  return router.createUrlTree(['/access-denied'], {queryParams: {returnUrl: state.url}})
 };

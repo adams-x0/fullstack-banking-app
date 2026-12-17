@@ -13,7 +13,10 @@ describe('SessionService', () => {
   let session: SessionService;
   let router: Router;
 
-  const auth = { logout: vi.fn<AuthService['logout']>() };
+  const auth = {
+    logout: vi.fn<AuthService['logout']>(),
+    getCurrentUser: vi.fn<AuthService['getCurrentUser']>(),
+  };
   const csrf = { clear: vi.fn<CsrfTokenService['clear']>() };
 
   const customer: SessionUser = {
@@ -24,6 +27,7 @@ describe('SessionService', () => {
 
   beforeEach(() => {
     auth.logout.mockReset();
+    auth.getCurrentUser.mockReset();
     csrf.clear.mockReset();
 
     TestBed.configureTestingModule({
@@ -39,6 +43,49 @@ describe('SessionService', () => {
 
     // Check the requested destination without loading the login page.
     vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  afterEach(() => session.clear());
+
+  it('makes a validated login immediately available to both guards without a second request', () => {
+    session.loginHelper(customer);
+    expect(session.user()).toEqual(customer);
+    expect(session.role()).toBe('CUSTOMER');
+    expect(JSON.parse(sessionStorage.getItem('user')!)).toEqual(customer);
+    const authenticated = vi.fn();
+    const role = vi.fn();
+    session.isItAuthenticated().subscribe(authenticated);
+    session.getRole().subscribe(role);
+    expect(authenticated).toHaveBeenCalledWith(true);
+    expect(role).toHaveBeenCalledWith('CUSTOMER');
+    expect(auth.getCurrentUser).not.toHaveBeenCalled();
+  });
+
+  it('shares one server session check between guards and waits for the verified role', () => {
+    sessionStorage.setItem('user', JSON.stringify({ ...customer, role: 'ADMIN' }));
+    const response = new Subject<SessionUser>();
+    auth.getCurrentUser.mockReturnValue(response);
+    const authenticated = vi.fn();
+    const role = vi.fn();
+    session.isItAuthenticated().subscribe(authenticated);
+    session.getRole().subscribe(role);
+    expect(auth.getCurrentUser).toHaveBeenCalledTimes(1);
+    expect(authenticated).not.toHaveBeenCalled();
+    expect(role).not.toHaveBeenCalled();
+    response.next(customer);
+    response.complete();
+    expect(authenticated).toHaveBeenCalledWith(true);
+    expect(role).toHaveBeenCalledWith('CUSTOMER');
+  });
+
+  it('keeps the successful login when an older session check finishes late', () => {
+    const response = new Subject<SessionUser>();
+    auth.getCurrentUser.mockReturnValue(response);
+    session.getUser().subscribe();
+    session.loginHelper(customer);
+    response.next({ userId: 8, username: 'other', role: 'EMPLOYEE' });
+    response.complete();
+    expect(session.user()).toEqual(customer);
   });
 
   it('starts signed out', () => {

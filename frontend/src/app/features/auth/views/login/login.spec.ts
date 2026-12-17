@@ -9,11 +9,11 @@ import { Login } from './login';
 
 describe('Login post-sign-in navigation', () => {
     const login = vi.fn<AuthService['login']>();
-    const setUser = vi.fn<SessionService['setUser']>();
+    const loginHelper = vi.fn<SessionService['loginHelper']>();
 
     beforeEach(() => {
         login.mockReset();
-        setUser.mockReset();
+        loginHelper.mockReset();
     });
 
     afterEach(() => {
@@ -32,7 +32,7 @@ describe('Login post-sign-in navigation', () => {
             providers: [
                 provideRouter([]),
                 { provide: AuthService, useValue: { login } },
-                { provide: SessionService, useValue: { setUser } },
+                { provide: SessionService, useValue: { loginHelper } },
                 {
                     provide: ActivatedRoute,
                     useValue: {
@@ -145,16 +145,14 @@ describe('Login post-sign-in navigation', () => {
 
         // Keep Angular's parseUrl behavior. Stop only the final navigation so
         // the test can inspect what the login component asked the router to do.
-        const navigate = vi.spyOn(router, 'navigateByUrl').mockImplementation(async () => {
-            // The guards need the authenticated user before navigation begins.
-            expect(setUser).toHaveBeenCalledWith({ userId: 7, username: 'test-user', role });
-            return true;
-        });
+        const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
         submitCredentials(fixture);
 
         expect(login).toHaveBeenCalledExactlyOnceWith('test-user', 'Example123');
-        expect(setUser).toHaveBeenCalledTimes(1);
+        expect(loginHelper).toHaveBeenCalledExactlyOnceWith({ userId: 7, username: 'test-user', role });
+        expect(loginHelper).toHaveBeenCalledBefore(navigate);
+        expect(fixture.nativeElement.querySelector('#login-password').value).toBe('');
         expect(navigate).toHaveBeenCalledTimes(1);
 
         const [destination, options] = navigate.mock.calls[0]!;
@@ -166,5 +164,17 @@ describe('Login post-sign-in navigation', () => {
 
         expect(actualUrl).toBe(expectedUrl);
         expect(options).toEqual({ replaceUrl: true });
+    });
+
+    it('rejects an unknown role before creating a session or navigating', () => {
+        const fixture = createLoginPage('CUSTOMER', '/customer/accounts');
+        login.mockReturnValue(of({ userId: 7, username: 'test-user', role: 'UNKNOWN' }));
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+        submitCredentials(fixture);
+
+        expect(loginHelper).not.toHaveBeenCalled();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fixture.nativeElement.textContent).toContain('role could not be recognized');
     });
 });

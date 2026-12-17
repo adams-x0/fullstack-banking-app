@@ -43,6 +43,7 @@ import { catchError, throwError } from 'rxjs';
 import { ApiError, isBackendApiError } from '../models/api-error.model';
 // The shared "mailbox" that the error banner reads from.
 import { NotificationService } from '../services/notification.service';
+import { SessionService } from '../services/session.service';
 
 // A form can handle an error inline and suppress the shared banner.
 // This flag stays in Angular and is never sent to Spring Boot.
@@ -103,6 +104,9 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
     // `inject(...)` only works while Angular is setting this function up, so it
     // is called here at the top and not later inside a callback.
     const notifications = inject(NotificationService);
+
+    const sessionServ = inject(SessionService); //TODO: sessionService needs authService which uses Error interceptor for one function, resulting in runtime error
+    //const sessionServFunc = inject(SessionService).handleSessionExpiration;
 
     // `next(request)` sends the request and returns a stream of the result.
     // `.pipe(...)` attaches steps to that stream.
@@ -169,6 +173,14 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
             // `!` means "not": this runs when the inline flag is false.
             if (!request.context.get(HANDLE_ERROR_INLINE)) {
                 notifications.showError(error.message);
+            }
+
+            //alex: if session expired, kill session
+            if (failure.status == 401) {
+                //console.log("my error reached"); //debug
+                //inject(SessionService).handleSessionExpiration();
+                sessionServ.handleSessionExpiration();
+                //sessionServFunc();
             }
 
             // The calling feature still receives the error and can react to its code.

@@ -8,8 +8,8 @@
  *
  * It offers:
  *   - user, role, isAuthenticated : read-only signals about the current user.
- *   - setUser(user) / clear()     : set or forget the user. The login page calls
- *                                   setUser after a successful sign-in.
+ *   - loginHelper(user)          : establish the validated login result before routing.
+ *   - getUser()                  : share session restoration across the route guards.
  *   - logout()                    : ends the session on the server, then forgets
  *                                   the user and goes to the login page.
  *   - logoutState / logoutError   : so the layout can disable repeat clicks and
@@ -21,8 +21,8 @@
  *   - Anything else (network failure, a denied request) -> the outcome is
  *     UNCERTAIN, so keep the user, set a message, and let them try again.
  *
- * The user is held in memory only. A page reload empties it, so something at
- * start-up must call AuthService.getCurrentUser() and then setUser() to restore it.
+ * Only the login response or a verified /api/auth/me response establishes identity.
+ * The tab's cached user is never sufficient to authorize a route.
  */
 
 // computed   : a value worked out from other signals, updating by itself.
@@ -34,11 +34,11 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 // firstValueFrom: turns a stream (Observable) into a Promise of its first value,
 // so it can be used with `await`.
-import { firstValueFrom } from 'rxjs';
+import { catchError, finalize, firstValueFrom, map, of, shareReplay, type Observable } from 'rxjs';
 import { APP_ROUTES } from '../constants/app-routes';
 // `import type` brings in a type only. Types exist while building the code.
 import type { SessionUser } from '../models/session-user.model';
-import type { UserRole } from '../models/user-role.model';
+import { isUserRole, type UserRole } from '../models/user-role.model';
 // Talks to the backend's sign-in endpoints.
 import { AuthService } from './auth.service';
 // Fetches and remembers the CSRF token.
@@ -56,10 +56,7 @@ type LogoutState = 'idle' | 'pending' | 'unconfirmed';
 /**
  * Holds the signed-in user for the whole app.
  *
- * Navigation reads `role()` to decide which links to show. The login feature
- * should call `setUser()` with the user returned by AuthService.login() (and on
- * start-up with AuthService.getCurrentUser()), after checking the role with
- * `isUserRole()` from user-role.model.ts.
+ * Navigation and the guards read the same authenticated user.
  */
 // One shared copy for the whole app.
 @Injectable({ providedIn: 'root' })
@@ -67,25 +64,81 @@ export class SessionService {
   // The services this one needs, supplied by Angular. `private` keeps them
   // hidden from other code. `readonly` means the property can't be reassigned.
   private readonly auth = inject(AuthService);
-  private readonly csrf = inject(CsrfTokenService)
+  private restoring?: Observable<SessionUser | null>;
+  private readonly csrf = inject(CsrfTokenService);
   private readonly router = inject(Router);
 
   // The writable state. Only this class can change these.
   // The signed-in user, or null when nobody is signed in.
   private readonly currentUser = signal<SessionUser | null>(null);
-  private readonly logoutStateValue = signal<LogoutState>('idle')
+  private readonly logoutStateValue = signal<LogoutState>('idle');
   // A message for the user if sign-out couldn't be confirmed, or null for none.
   private readonly logoutErrorValue = signal<string | null>(null);
 
-    // Read-only views for everyone else. They can read these but not change them,
-  // so every change goes through the methods below.
   readonly user = this.currentUser.asReadonly();
-  // The user's role, or null if nobody is signed in. `computed` recalculates
-  // by itself whenever the user changes. `?.` safely reads `role` when there is
-  // a user, and `?? null` supplies null otherwise.
   readonly role = computed<UserRole | null>(() => this.currentUser()?.role ?? null);
-  // True when a user is stored. `!== null` means "is not null".
   readonly isAuthenticated = computed(() => this.currentUser() !== null);
+
+  // Restore only when protected navigation needs a user. A constructor request
+  // would re-enter this service through the error interceptor, even on /login.
+  getUser(): Observable<SessionUser | null> {
+    const current = this.user();
+    if (current) return of(current);
+    if (this.restoring) return this.restoring;
+
+    const request: Observable<SessionUser | null> = this.auth.getCurrentUser().pipe(
+      map((user) => {
+        // A newer login or logout supersedes this request.
+        if (this.restoring !== request) return this.user();
+        if (
+          !user ||
+          !isUserRole(user.role) ||
+          !Number.isSafeInteger(user.userId) ||
+          user.userId <= 0 ||
+          typeof user.username !== 'string' ||
+          !user.username.trim()
+        ) {
+          this.clear();
+          return null;
+        }
+        this.initUser({ userId: user.userId, username: user.username, role: user.role });
+        return this.user();
+      }),
+      catchError(() => of(null)),
+      finalize(() => {
+        if (this.restoring === request) this.restoring = undefined;
+      }),
+      shareReplay({ bufferSize: 1, refCount: true }),
+    );
+    this.restoring = request;
+    return request;
+  }
+
+  getRole() {
+    return this.getUser().pipe(map((user) => user?.role ?? null));
+  }
+
+  isItAuthenticated() {
+    return this.getUser().pipe(map((user) => user !== null));
+  }
+
+  initUser(user: SessionUser) {
+    this.setUser(user);
+    try {
+      sessionStorage.setItem('user', JSON.stringify(user));
+    } catch {
+      // Storage may be disabled. The verified in-memory user still works.
+    }
+  }
+
+  loginHelper(user: SessionUser) {
+    this.clear();
+    this.initUser(user);
+  }
+
+  handleSessionExpiration() {
+    this.clear();
+  }
 
   // The layout can read these signals to hide protected content, disable
   // repeated clicks, and show a message if logout cannot be confirmed.
@@ -94,12 +147,18 @@ export class SessionService {
 
   // Stores the signed-in user (or null). `: void` means it returns nothing.
   setUser(user: SessionUser | null): void {
+    this.restoring = undefined;
     this.currentUser.set(user);
   }
 
   // Forgets the user on this device. It does not tell the server anything.
   clear(): void {
     this.setUser(null);
+    try {
+      sessionStorage.removeItem('user');
+    } catch {
+      // Clearing the in-memory user must work even when storage is blocked.
+    }
   }
 
   // Signs the user out. `async` lets the method wait with `await`, and it returns
@@ -131,9 +190,9 @@ export class SessionService {
         // A network failure or a denied request leaves the backend outcome
         // uncertain. Keep the local identity and let the layout hide its data.
         this.logoutErrorValue.set(
-          "We couldn’t confirm that your session ended. Please try logging out again.",
+          'We couldn’t confirm that your session ended. Please try logging out again.',
         );
-        this.logoutStateValue.set('unconfirmed')
+        this.logoutStateValue.set('unconfirmed');
         // Stop here: do not forget the user and do not navigate.
         return;
       }
@@ -153,7 +212,7 @@ export class SessionService {
     } finally {
       // Keep the request marked pending until navigation finishes.
       // `finally` runs whether navigation succeeded or threw an error.
-      this.logoutStateValue.set('idle')
+      this.logoutStateValue.set('idle');
     }
   }
 }

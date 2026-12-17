@@ -161,7 +161,7 @@ export class Login {
                     // `{ ...user, role }` copies every field of `user` into a new
                     // object, then sets `role` to the checked value. After the check
                     // above, TypeScript knows it is one of the three known roles.
-                    this.session.setUser({ ...user, role });
+                    this.session.loginHelper({ ...user, role });
 
                     // Don't keep the password in the form after signing in.
                     this.form.controls.password.reset();
