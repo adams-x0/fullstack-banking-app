@@ -10,19 +10,7 @@
   comes from login.ts. Rendering is automatic: when a signal changes, the part
   of the page that reads it updates by itself.
 -->
-
 <h1>Sign in</h1>
-
-<!-- signedInUsername() reads the signal: '' before sign-in, the username after.
-     @if runs its block only for a non-empty value (an empty string counts as
-     "no"), and `as username` names that value so we can use it below.
-     The @else block shows when the value is empty. -->
-@if (signedInUsername(); as username) {
-  <!-- Show a success until dashboard navigation is implemented -->
-    <!-- role="status" lets screen readers announce this politely. {{ username }}
-         is interpolation: Angular escapes the text, so it is shown as plain text. -->
-  <p role="status">Signed in as {{ username }}.</p>
-} @else {
   <!-- errorMessage() is the text of a failed sign-in, or '' for none. When there
      is text, draw the shared message component. [message]="message" passes the
      text DOWN into its `message` input. -->
@@ -82,4 +70,3 @@
       {{ submitting() ? 'Signing in...' : 'Sign in' }}
     </button>
   </form>
-}
