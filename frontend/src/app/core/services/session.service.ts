@@ -46,6 +46,10 @@ import { CsrfTokenService } from './csrf-token.service';
 // The error class the interceptor throws, used to recognize its errors.
 import { ApiError } from '../models/api-error.model';
 
+import { Observable } from 'rxjs';
+import { map } from 'rxjs';
+import { Injector } from '@angular/core';
+
 // The three states of a sign-out attempt. A type like this allows only these
 // exact words, so a typo becomes a build error.
 //   idle        - nothing happening.
@@ -144,7 +148,7 @@ export class SessionService {
 
   isItAuthenticated() {
     //let auth = inject(AuthService);
-    let auth = this.injector.get(AuthService)
+    let auth = this.injector.get(AuthService);
     if (sessionStorage.getItem("user")) {
       return new Observable((subscriber) => {
         subscriber.next(true);
@@ -186,37 +190,6 @@ export class SessionService {
         }
       })
     }
-  }
-
-  //TODO: should I use sessionstorage here?
-  setUser(user: SessionUser | null): void {
-    //console.log(user); //debug
-    this.currentUser.set(user);
-    //console.log(this.isAuthenticated()); //debug
-  }
-
-  clear(): void {
-    //console.log("clear"); //debug
-    //console.log(this.user); //debug
-    this.setUser(null);
-    sessionStorage.clear(); //added
-  }
-
-  /**
-   * Ends the Spring session through AuthService.logout() (csrfInterceptor adds
-   * the CSRF token), clears the local user, and returns to the sign-in page.
-   * The local session is cleared even if the request fails, e.g. because the
-   * session had already expired.
-   */
-  async logout(): Promise<void> {
-    let auth = this.injector.get(AuthService);
-    try {
-      await firstValueFrom(auth.logout(), { defaultValue: undefined });
-    } catch {
-      // Nothing else to do: the user is signed out locally either way.
-    }
-    this.clear();
-    await this.router.navigateByUrl(APP_ROUTES.login);
   }
 
   loginHelper(theInput : SessionUser) {
@@ -261,6 +234,7 @@ export class SessionService {
   // Forgets the user on this device. It does not tell the server anything.
   clear(): void {
     this.setUser(null);
+    sessionStorage.clear(); //added
   }
 
   // Signs the user out. `async` lets the method wait with `await`, and it returns
@@ -278,7 +252,7 @@ export class SessionService {
       // The CSRF interceptor attaches the token. A successful HTTP 204 still
       // emits a value through HttpClient, even though the response has no body.
       // `await` pauses here until the server answers.
-      await firstValueFrom(this.auth.logout());
+      await firstValueFrom(this.injector.get(AuthService).logout());
     } catch (error: unknown) {
       // Is this the harmless case: the server says the session had already
       // expired? `&&` means "and": all three things must be true.
@@ -317,6 +291,5 @@ export class SessionService {
       this.logoutStateValue.set('idle')
     }
   }
-    */
 }
 
