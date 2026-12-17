@@ -41,7 +41,9 @@
     <div class="stack">
       <app-error-message title="We couldn't load this account" [message]="errorMessage()" />
       <div>
-        <button type="button" class="btn btn--secondary retry" (click)="refresh()">Try again</button>
+        <button type="button" class="btn btn--secondary retry" (click)="refresh()">
+          Try again
+        </button>
       </div>
     </div>
   }
@@ -70,7 +72,9 @@
             </div>
             <div>
               <dt>Reviewed on</dt>
-              <dd>{{ current.reviewedAt ? formatDate(current.reviewedAt) : 'Not reviewed yet' }}</dd>
+              <dd>
+                {{ current.reviewedAt ? formatDate(current.reviewedAt) : 'Not reviewed yet' }}
+              </dd>
             </div>
           </dl>
         </section>
@@ -83,39 +87,24 @@
           </header>
           <div class="card__body">
             @let can = actions();
-            @if (can.deposit || can.withdraw || can.transfer) {
+            @if (transactions.length && !can.restriction) {
               <div class="btn-group actions">
-                @if (can.deposit) {
-                  <a
-                    class="btn btn--primary"
-                    [routerLink]="routes.deposit"
-                    [queryParams]="{ accountId: current.id }"
-                    [attr.aria-label]="'Deposit to account ' + current.id"
-                  >
-                    Deposit
-                  </a>
-                }
-                @if (can.withdraw) {
-                  <a
-                    class="btn btn--secondary"
-                    [routerLink]="routes.withdraw"
-                    [queryParams]="{ accountId: current.id }"
-                    [attr.aria-label]="'Withdraw from account ' + current.id"
-                  >
-                    Withdraw
-                  </a>
-                }
-                @if (can.transfer) {
-                  <a
-                    class="btn btn--secondary"
-                    [routerLink]="routes.transfer"
-                    [queryParams]="{ accountId: current.id }"
-                    [attr.aria-label]="'Transfer from account ' + current.id"
-                  >
-                    Transfer
-                  </a>
+                @for (link of transactions; track link.action) {
+                  @if (!isLoading() && can[link.key]) {
+                    <a
+                      class="btn btn--secondary"
+                      [routerLink]="link.route"
+                      [queryParams]="{ accountId: current.id }"
+                      [attr.aria-label]="
+                        link.label + ' ' + link.preposition + ' account ' + current.id
+                      "
+                      >{{ link.label }}</a
+                    >
+                  }
                 }
               </div>
+            } @else if (!can.restriction) {
+              <p class="text-sm text-muted">Online transactions are not available yet.</p>
             }
             @if (can.restriction; as reason) {
               <p class="text-sm text-muted unavailable-note">{{ reason }}</p>

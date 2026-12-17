@@ -66,7 +66,6 @@ describe('Sidebar', () => {
       'My Accounts',
       'Applications',
       'Invitations',
-      'Transactions',
     ]);
   });
 
@@ -110,7 +109,7 @@ describe('Sidebar', () => {
   });
 
   it('expands and collapses a navigation group', async () => {
-    const { link, harness, sidebar } = await setup('/customer/dashboard');
+    const { link, harness, sidebar } = await setup('/admin/dashboard','ADMIN');
     const group = link('Transactions');
     const sublist = sidebar.querySelector<HTMLElement>('#' + group.getAttribute('aria-controls'))!;
     expect(group.tagName).toBe('BUTTON');
@@ -128,7 +127,7 @@ describe('Sidebar', () => {
   });
 
   it('opens the group that contains the current page', async () => {
-    const { link } = await setup('/customer/transactions/transfer');
+    const { link } = await setup('/admin/transactions/transfer','ADMIN');
     expect(link('Transactions').getAttribute('aria-expanded')).toBe('true');
     expect(link('Transactions').classList).toContain('has-active-page');
     expect(link('Transfer').getAttribute('aria-current')).toBe('page');
@@ -147,7 +146,7 @@ describe('Sidebar', () => {
   });
 
   it('asks to expand when a group is chosen in the collapsed rail', async () => {
-    const { host, harness, link } = await setup('/customer/dashboard');
+    const { host, harness, link } = await setup('/admin/dashboard','ADMIN');
     host.collapsed.set(true);
     harness.detectChanges();
 

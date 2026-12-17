@@ -66,12 +66,15 @@ ngOnInit() {
 
 `/customer/accounts` shows the signed-in customer's accounts (`views/account-list/`). `/admin/accounts` still uses `accountsRoutes` and is not affected.
 
-- **States:** loading → list, empty state ("No Bank Accounts" with an Apply action), or error with **Try again**. An error is never shown as an empty list.
+- **States:** loading → list, empty state ("No Bank Accounts" with a Track applications action), or error with **Try again**. An error is never shown as an empty list.
 - **Refresh** keeps the old cards visible but faded (`aria-busy`) and ignores extra clicks while a request is running. A failed refresh clears the old accounts so stale balances are not shown.
 - **Cards** reuse the shared `AccountCard` and status badge. Joint accounts show a "Shared balance" note.
-- **Actions:** View Details for every account. Deposit, Withdraw and Transfer only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read. Other accounts show why (see "Account action eligibility"). Each account is checked on its own.
+- **Actions:** View Details for every account. Implemented Deposit, Withdraw and Transfer links only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read. Other accounts show why (see "Account action eligibility"). Each account is checked on its own.
 - **Search and filters:** see "Account search and filters" below.
-- **Not visible in the browser yet:** dashboard routes are mounted only once route guards exist.
+- Customer routes run under the authentication and customer guards. The tracker is read-only. New application links require a working form in the [destination configuration](customer-dashboard.md#connecting-a-completed-destination).
+- AccountService maps each accessible ID once, keeping the last row. A details response must match the requested ID. The service discards late data when the session identity changes, including a new login by the same customer.
+- The sidebar uses eligible action names from the current session's latest account read. It makes no extra account requests. Loading, failure or a session change removes those shortcuts. A details read evaluates only the selected account. Account-specific financial links disappear while refreshing.
+- BANK-55 and BANK-56 are pending. The list and details views omit those links until the respective routes have working views.
 
 
 ## Account details page
@@ -80,7 +83,7 @@ ngOnInit() {
 
 - **Shows:** the shared `AccountCard` (type, ID, balance, status badge), applied and reviewed dates, ownership information, and available actions. Joint accounts show a "Shared account balance" note.
 - **Not shown:** the reviewing employee's ID, and any user IDs.
-- **Actions:** Deposit, Withdraw and Transfer only for `APPROVED` accounts (`getAccountActions`), linked as `?accountId=<id>`. Other statuses show the reason instead. Back to My Accounts is always shown.
+- **Actions:** Implemented Deposit, Withdraw and Transfer links only for `APPROVED` accounts (`getAccountActions`), linked as `?accountId=<id>`. Other statuses show the reason instead. Back to My Accounts is always shown.
 - **States:**
 
   | Result | Screen |

@@ -3,11 +3,7 @@ import { APP_ROUTES } from '../constants/app-routes';
 import { USER_ROLES, type UserRole } from '../models/user-role.model';
 
 const RETURN_PATHS: Readonly<Record<UserRole, ReadonlySet<string>>> = {
-  CUSTOMER: new Set([
-    ...Object.values(APP_ROUTES.customer),
-    `${APP_ROUTES.customer.applications}/individual`,
-    `${APP_ROUTES.customer.applications}/joint`,
-  ]),
+  CUSTOMER: new Set(Object.values(APP_ROUTES.customer)),
   EMPLOYEE: new Set(Object.values(APP_ROUTES.employee)),
   ADMIN: new Set(Object.values(APP_ROUTES.admin)),
 };

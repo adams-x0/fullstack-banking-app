@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { CUSTOMER_DESTINATIONS } from '../../../../core/constants/customer-destinations';
+import { FINANCIAL_ACTIONS } from '../../models/account-action.model';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, throwError, type Observable } from 'rxjs';
 import { ApiError } from '../../../../core/models/api-error.model';
@@ -37,7 +39,11 @@ describe('AccountList', () => {
       return response;
     });
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AccountService, useValue: { getAccounts } }],
+      providers: [
+        provideRouter([]),
+        { provide: CUSTOMER_DESTINATIONS, useValue: { applications: [], transactions: FINANCIAL_ACTIONS } },
+        { provide: AccountService, useValue: { getAccounts } },
+      ],
     });
     const fixture = TestBed.createComponent(AccountList);
     fixture.detectChanges();
@@ -116,10 +122,10 @@ describe('AccountList', () => {
     expect(approved.querySelector('.unavailable-note')).toBeNull();
   });
 
-  it('links to account applications', () => {
+  it('links to tracking without advertising an unavailable form', () => {
     const { root } = setup();
     const apply = Array.from(root.querySelectorAll('a')).find((link) =>
-      link.textContent?.includes('Apply for Account'),
+      link.textContent?.includes('Track applications'),
     );
     expect(apply?.getAttribute('href')).toBe('/customer/applications');
   });
@@ -274,7 +280,11 @@ describe('AccountList search and filters', () => {
       return response;
     });
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AccountService, useValue: { getAccounts } }],
+      providers: [
+        provideRouter([]),
+        { provide: CUSTOMER_DESTINATIONS, useValue: { applications: [], transactions: FINANCIAL_ACTIONS } },
+        { provide: AccountService, useValue: { getAccounts } },
+      ],
     });
     const fixture = TestBed.createComponent(AccountList);
     fixture.detectChanges();

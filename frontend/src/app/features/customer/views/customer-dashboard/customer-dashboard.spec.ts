@@ -2,6 +2,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
+import { CUSTOMER_DESTINATIONS } from '../../../../core/constants/customer-destinations';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { routes } from '../../../../app.routes';
 import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { SessionService } from '../../../../core/services/session.service';
@@ -168,6 +171,101 @@ describe('CustomerDashboard', () => {
     expect(root.textContent).toContain('No pending applications');
   });
 
+  it.each(['accept', 'decline'])(
+    'refreshes dashboard counts after a confirmed %s',
+    async (action) => {
+      const harness = await RouterTestingHarness.create('/customer/invitations');
+      const root = harness.routeNativeElement!;
+      http.expectOne(invitationsUrl).flush([
+        {
+          accountId: 42,
+          applicantId: 3,
+          applicantUsername: 'lee',
+          ownershipStatus: 'INVITED',
+          accountType: 'JOINT',
+          accountStatus: 'PENDING',
+          invitedAt: row.appliedAt,
+        },
+      ]);
+      await harness.fixture.whenStable();
+      const dialog = root.querySelector('app-joint-invitations dialog')!;
+      Object.assign(dialog, {
+        showModal: () => dialog.setAttribute('open', ''),
+        close: () => dialog.removeAttribute('open'),
+      });
+      root
+        .querySelector<HTMLButtonElement>(
+          'article button[aria-label^="' + (action === 'accept' ? 'Accept' : 'Decline') + '"]',
+        )!
+        .click();
+      harness.detectChanges();
+      dialog.querySelector<HTMLButtonElement>('.confirm')!.click();
+      harness.detectChanges();
+      http.expectOne({ method: 'POST', url: invitationsUrl + '/42/' + action }).flush({
+        accountId: 42,
+        userId: 7,
+        accountStatus: 'PENDING',
+        ownershipStatus: action === 'accept' ? 'ACCEPTED' : 'DECLINED',
+        respondedAt: row.appliedAt,
+      });
+      harness.detectChanges();
+      http.expectOne(invitationsUrl).flush([]);
+      await harness.fixture.whenStable();
+      expect(root.textContent).toContain('No pending invitations');
+      await harness.navigateByUrl('/customer/dashboard');
+      http.expectOne('/api/accounts').flush(action === 'accept' ? [{ ...row, appliedBy: 3 }] : []);
+      http.expectOne(invitationsUrl).flush([]);
+      await harness.fixture.whenStable();
+      expect(root.querySelector('#invitations + strong')?.textContent).toBe('0');
+      expect(root.querySelector('#applications + strong')?.textContent).toBe(
+        action === 'accept' ? '1' : '0',
+      );
+    },
+  );
+
+  it('uses fresh balances and pending rows on return without linking to unfinished views', async () => {
+    const harness = await RouterTestingHarness.create('/customer/dashboard');
+    const root = harness.routeNativeElement!;
+    const approved = { ...row, status: 'APPROVED' };
+    http.expectOne('/api/accounts').flush([approved, approved]);
+    http.expectOne(invitationsUrl).flush([]);
+    await harness.fixture.whenStable();
+    expect(root.querySelector('.metrics dd')?.textContent).toBe('$50.00');
+    expect(root.querySelectorAll('app-customer-quick-actions a')).toHaveLength(3);
+    for (const url of ['/customer/accounts', '/customer/accounts/42']) {
+      await harness.navigateByUrl(url);
+      http
+        .expectOne(url.replace('/customer', '/api'))
+        .flush(url.endsWith('42') ? approved : [approved]);
+      await harness.fixture.whenStable();
+      expect(root.querySelector('a[href*="/transactions/"], a[href*="/applications/"]')).toBeNull();
+    }
+    await harness.navigateByUrl('/customer/dashboard');
+    http.expectOne('/api/accounts').flush([
+      { ...approved, balance: 75 },
+      { ...row, accountId: 45 },
+    ]);
+    http.expectOne(invitationsUrl).flush([]);
+    await harness.fixture.whenStable();
+    expect(root.querySelector('.metrics dd')?.textContent).toBe('$75.00');
+    expect(root.querySelector('#applications + strong')?.textContent).toBe('1');
+  });
+
+  it('does not reuse loaded data for a new session with the same ID', async () => {
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    http.expectOne('/api/accounts').flush([row]);
+    http.expectOne(invitationsUrl).flush([]);
+    await fixture.whenStable();
+    session.setUser({ ...customer });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Joint account 42');
+    http.expectOne('/api/accounts').flush([]);
+    http.expectOne(invitationsUrl).flush([]);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('No accounts yet');
+  });
+
   it('does not read accounts for other roles', () => {
     session.setUser({ ...customer, role: 'EMPLOYEE' });
     const fixture = TestBed.createComponent(CustomerDashboard);
@@ -192,4 +290,90 @@ it('redirects a signed-out dashboard visitor to login', async () => {
     'login',
   ]);
   expect(destination.queryParams['returnUrl']).toBe('/customer/dashboard');
+});
+
+describe('customer banking navigation', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        {
+          provide: CUSTOMER_DESTINATIONS,
+          useValue: { applications: ['INDIVIDUAL'], transactions: ['TRANSFER'] },
+        },
+      ],
+    });
+    TestBed.inject(SessionService).setUser(customer);
+  });
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('shares eligibility with the sidebar and distinguishes account-specific links', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create('/customer/dashboard');
+    const root = harness.routeNativeElement!;
+    const approved = { ...row, status: 'APPROVED' };
+    const transfer = 'a[href="/customer/transactions/transfer"]';
+    expect(root.querySelector(transfer)).toBeNull();
+    expect(
+      root.querySelector('app-customer-quick-actions a[href="/customer/applications/individual"]'),
+    ).toBeTruthy();
+    http.expectOne('/api/accounts').flush([approved]);
+    http.expectOne(invitationsUrl).flush([]);
+    await harness.fixture.whenStable();
+    expect(root.querySelector('app-sidebar ' + transfer)).toBeTruthy();
+    expect(root.querySelector('app-customer-quick-actions ' + transfer)).toBeTruthy();
+    expect(
+      root.querySelector('a[href*="/deposit"], a[href*="/withdraw"], a[href*="/joint"]'),
+    ).toBeNull();
+    for (const url of ['/customer/accounts', '/customer/accounts/42']) {
+      await harness.navigateByUrl(url);
+      http
+        .expectOne(url.replace('/customer', '/api'))
+        .flush(url.endsWith('42') ? approved : [approved]);
+      await harness.fixture.whenStable();
+      expect(
+        root.querySelector('main a[href="/customer/transactions/transfer?accountId=42"]'),
+      ).toBeTruthy();
+      expect(root.querySelector('a[href*="/deposit"]')).toBeNull();
+    }
+    root.querySelector<HTMLButtonElement>('button.refresh')!.click();
+    harness.detectChanges();
+    expect(root.querySelector('a[href*="/transfer"]')).toBeNull();
+    http.expectOne('/api/accounts/42').flush(row);
+    await harness.fixture.whenStable();
+    expect(root.querySelector('a[href*="/transfer"]')).toBeNull();
+  });
+
+  it.each(['EMPLOYEE', 'ADMIN'] as const)(
+    'denies direct customer navigation to %s without customer reads',
+    async (role) => {
+      TestBed.inject(SessionService).setUser({ ...customer, role });
+      await RouterTestingHarness.create('/customer/accounts/42');
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      expect(TestBed.inject(SessionService).role()).toBe(role);
+    },
+  );
+
+  it('removes banking data and redirects once on expiration', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create('/customer/dashboard');
+    http.expectOne('/api/accounts').flush([{ ...row, status: 'APPROVED' }]);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.textContent).toContain('$50.00');
+    });
+    http
+      .expectOne(invitationsUrl)
+      .flush(
+        { code: 'AUTHENTICATION_REQUIRED', message: 'Sign in', fieldErrors: {} },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toContain('/login?returnUrl=');
+    expect(harness.routeNativeElement?.textContent).not.toContain('$50.00');
+    expect(TestBed.inject(NotificationService).error()).toContain('expired');
+    http.expectNone('/api/auth/me');
+  });
 });

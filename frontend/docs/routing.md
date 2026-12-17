@@ -49,6 +49,10 @@ Dashboard Layout (no path segment)
 
 Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is in `layouts/dashboard-layout/dashboard-layout.routes.ts`. It uses `loadChildren` for the customer, employee, and admin route arrays. Customer delegates accounts, applications, and transactions to their feature route arrays. Admin reuses the accounts and transactions route arrays at the planned URLs. The public shell lazy-loads `auth.routes.ts`. The root appends the error route definitions from `errors.routes.ts`; their components load on demand through `loadComponent`.
 
+## Customer navigation
+
+The [customer destination configuration](customer-dashboard.md#connecting-a-completed-destination) controls unfinished links independently. Direct requests to reserved routes still run both guards and show Route Unavailable. The customer sidebar omits empty groups. Account cards route to `/customer/accounts/:id`. Configured financial shortcuts on the list and details pass `?accountId=<id>`. Dashboard and sidebar shortcuts leave selection to the transaction page.
+
 ## Integrating feature views and guards
 
 1. In the feature routing file, replace the unavailable loader on the relevant route with a lazy import of the standalone view under that feature's `views/`. Preserve path parameters and update route tests as the real view lands.

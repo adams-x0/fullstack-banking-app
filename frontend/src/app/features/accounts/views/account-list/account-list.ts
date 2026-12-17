@@ -1,5 +1,11 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { SessionService } from '../../../../core/services/session.service';
+import {
+  CUSTOMER_DESTINATIONS,
+  FINANCIAL_LINKS,
+  APPLICATION_LINKS,
+} from '../../../../core/constants/customer-destinations';
 import type { Subscription } from 'rxjs';
 import { APP_ROUTES } from '../../../../core/constants/app-routes';
 import { ApiError } from '../../../../core/models/api-error.model';
@@ -30,18 +36,32 @@ type LoadState = 'loading' | 'loaded' | 'error';
 })
 export class AccountList {
   private readonly accountService = inject(AccountService);
+  private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
+  private readonly destinations = inject(CUSTOMER_DESTINATIONS);
+  protected readonly transactions = FINANCIAL_LINKS.filter((link) =>
+    this.destinations.transactions.includes(link.action),
+  );
+  protected readonly applications = APPLICATION_LINKS.filter((link) =>
+    this.destinations.applications.includes(link.type),
+  );
   protected readonly routes = APP_ROUTES.customer;
   protected readonly state = signal<LoadState>('loading');
-  protected readonly accounts = signal<readonly Account[]>([]);
+  protected readonly accounts = linkedSignal({
+    source: this.session.user,
+    computation: (): readonly Account[] => [],
+  });
   protected readonly errorMessage = signal('');
 
   /**
    * Search and filter criteria. Kept in memory only (never in browser storage), kept
    * across refreshes, and gone when the page closes, e.g. on logout.
    */
-  protected readonly criteria = signal<AccountFilter>({ ...DEFAULT_ACCOUNT_FILTER });
+  protected readonly criteria = linkedSignal({
+    source: this.session.user,
+    computation: (): AccountFilter => ({ ...DEFAULT_ACCOUNT_FILTER }),
+  });
 
   /** The matching accounts to render, with the card data and the actions each one allows. */
   protected readonly items = computed(() =>
@@ -70,7 +90,7 @@ export class AccountList {
     this.criteria.set({ ...DEFAULT_ACCOUNT_FILTER });
   }
 
-  protected applyForAccount(): void {
+  protected trackApplications(): void {
     void this.router.navigateByUrl(this.routes.applications);
   }
 

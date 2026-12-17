@@ -11,12 +11,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterOutlet, RouterLinkWithHref } from '@angular/router';
+import { CUSTOMER_DESTINATIONS } from '../../core/constants/customer-destinations';
 import { APP_BRAND } from '../../core/constants/branding';
 import { APP_ROUTES } from '../../core/constants/app-routes';
 import { MEDIA_QUERIES } from '../../core/constants/breakpoints';
 import { getNavigationForRole } from '../../core/constants/navigation.config';
 import { ROLE_LABELS } from '../../core/models/user-role.model';
 import { SessionService } from '../../core/services/session.service';
+import { AccountService } from '../../features/accounts/services/account.service';
 import { Header } from '../../shared/components/header/header';
 import { Sidebar } from '../../shared/components/sidebar/sidebar';
 import { ConfirmationDialog } from '../../shared/components/confirmation-dialog/confirmation-dialog';
@@ -81,9 +83,18 @@ export class DashboardLayout {
     this.showProtectedContent() ? this.session.user()?.username ?? null : null,
   );
 
-  protected readonly navItems = computed(() =>
-    getNavigationForRole(this.showProtectedContent() ? this.session.role() : null),
-  );
+  private readonly destinations = inject(CUSTOMER_DESTINATIONS);
+  private readonly accounts = inject(AccountService);
+  protected readonly navItems = computed(() => {
+    const role = this.showProtectedContent() ? this.session.role() : null;
+    if (role !== 'CUSTOMER') return getNavigationForRole(role);
+    return getNavigationForRole(role, {
+      applications: this.destinations.applications,
+      transactions: this.destinations.transactions.filter((action) =>
+        this.accounts.eligibleTransactions().includes(action),
+      ),
+    });
+  });
 
 
   protected readonly roleLabel = computed(() => {

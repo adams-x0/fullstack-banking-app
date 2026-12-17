@@ -1,3 +1,8 @@
+import {
+  APPLICATION_LINKS,
+  FINANCIAL_LINKS,
+  type CustomerDestinations,
+} from './customer-destinations';
 import type { NavigationItem } from '../models/navigation-item.model';
 import type { UserRole } from '../models/user-role.model';
 import { APP_ROUTES } from './app-routes';
@@ -18,16 +23,6 @@ export const NAVIGATION_CONFIG: Readonly<Record<UserRole, readonly NavigationIte
     { label: 'My Accounts', route: APP_ROUTES.customer.accounts, icon: 'wallet' },
     { label: 'Applications', route: APP_ROUTES.customer.applications, icon: 'file-plus' },
     { label: 'Invitations', route: APP_ROUTES.customer.invitations, icon: 'mail' },
-    {
-      label: 'Transactions',
-      route: APP_ROUTES.customer.transactions,
-      icon: 'banknote',
-      children: [
-        { label: 'Deposit', route: APP_ROUTES.customer.deposit, icon: 'deposit' },
-        { label: 'Withdraw', route: APP_ROUTES.customer.withdraw, icon: 'withdraw' },
-        { label: 'Transfer', route: APP_ROUTES.customer.transfer, icon: 'transfer' },
-      ],
-    },
   ],
   EMPLOYEE: [
     { label: 'Dashboard', route: APP_ROUTES.employee.dashboard, icon: 'dashboard' },
@@ -53,8 +48,31 @@ export const NAVIGATION_CONFIG: Readonly<Record<UserRole, readonly NavigationIte
 };
 
 /** Navigation for a role. Returns an empty list when nobody is signed in. */
-export function getNavigationForRole(role: UserRole | null | undefined): readonly NavigationItem[] {
-  return role ? (NAVIGATION_CONFIG[role] ?? []) : [];
+export function getNavigationForRole(
+  role: UserRole | null | undefined,
+  destinations?: CustomerDestinations,
+): readonly NavigationItem[] {
+  if (!role) return [];
+  const items = NAVIGATION_CONFIG[role] ?? [];
+  if (role !== 'CUSTOMER' || !destinations) return items;
+
+  const applications = APPLICATION_LINKS.filter((link) =>
+    destinations.applications.includes(link.type),
+  );
+  const children = FINANCIAL_LINKS.filter((link) =>
+    destinations.transactions.includes(link.action),
+  );
+  if (!applications.length && !children.length) return items;
+  const customerItems: NavigationItem[] = [...items, ...applications];
+  if (children.length) {
+    customerItems.push({
+      label: 'Transactions',
+      route: APP_ROUTES.customer.transactions,
+      icon: 'banknote',
+      children,
+    });
+  }
+  return customerItems;
 }
 
 /** Every link in a navigation list, with groups flattened into their children. */

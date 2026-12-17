@@ -39,10 +39,10 @@ export class JointInvitations {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly routes = APP_ROUTES;
   protected readonly invitations = pendingInvitations();
-  private readonly customerChanges = toObservable(this.invitations.customerId);
-  protected readonly decision = linkedSignal<number | undefined, DecisionState>({
-    source: this.invitations.customerId,
-    computation: () => ({ state: 'idle' }),
+  private readonly customerChanges = toObservable(this.invitations.customer);
+  protected readonly decision = linkedSignal({
+    source: this.invitations.customer,
+    computation: (): DecisionState => ({ state: 'idle' }),
   });
 
   protected ask(invitation: PendingInvitation, action: InvitationAction) {
@@ -52,19 +52,19 @@ export class JointInvitations {
 
   protected confirm() {
     const choice = this.decision();
-    const userId = this.invitations.customerId();
-    if (choice.state !== 'confirm' || userId === undefined) return;
+    const customer = this.invitations.customer();
+    if (choice.state !== 'confirm' || !customer) return;
     this.decision.set({ state: 'saving' });
     this.service
       .respond(choice.invitation.accountId, choice.action)
       .pipe(
-        takeUntil(this.customerChanges.pipe(filter((id) => id !== userId))),
+        takeUntil(this.customerChanges.pipe(filter((user) => user !== customer))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (result) => {
-          if (this.invitations.customerId() !== userId) return;
-          if (result.userId !== userId) {
+          if (this.invitations.customer() !== customer) return;
+          if (result.userId !== customer.userId) {
             this.decision.set({
               state: 'error',
               message:
@@ -82,7 +82,7 @@ export class JointInvitations {
           this.invitations.request.reload();
         },
         error: (error: unknown) => {
-          if (this.invitations.customerId() !== userId) return;
+          if (this.invitations.customer() !== customer) return;
           const changed =
             error instanceof ApiError && (error.status === 409 || error.status === 404);
           this.decision.set({

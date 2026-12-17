@@ -29,6 +29,10 @@ function setup(summary: DashboardAccounts) {
         { path: 'customer/applications', children: [] },
         { path: 'customer/invitations', children: [] },
         { path: 'customer/transactions/deposit', children: [] },
+        { path: 'customer/transactions/withdraw', children: [] },
+        { path: 'customer/transactions/transfer', children: [] },
+        { path: 'customer/applications/individual', children: [] },
+        { path: 'customer/applications/joint', children: [] },
       ]),
     ],
   });
@@ -69,6 +73,50 @@ describe('CustomerQuickActions', () => {
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/customer/invitations');
     TestBed.inject(HttpTestingController).verify();
+  });
+
+  it.each(['INDIVIDUAL', 'JOINT'])(
+    'allows %s applications independently during account failures',
+    async (type) => {
+      const { fixture, root } = setup({ state: 'error' });
+      fixture.componentRef.setInput('availableApplications', [type]);
+      fixture.detectChanges();
+      const links = root.querySelectorAll<HTMLAnchorElement>('.actions a');
+      expect(links).toHaveLength(1);
+      links[0].click();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/customer/applications/' + type.toLowerCase());
+      expect(root.querySelectorAll('button[aria-describedby="inactive"]')).toHaveLength(1);
+      TestBed.inject(HttpTestingController).verify();
+    },
+  );
+
+  it.each(['DEPOSIT', 'WITHDRAW', 'TRANSFER'])(
+    'opens only %s for an approved joint account without selecting a source',
+    async (action) => {
+      const { fixture, root } = setup(
+        summarizeAccounts([account({ type: 'JOINT', balanceCents: null })]),
+      );
+      fixture.componentRef.setInput('availableTransactions', [action]);
+      fixture.detectChanges();
+      const links = root.querySelectorAll<HTMLAnchorElement>('.actions a');
+      expect(links).toHaveLength(1);
+      links[0].click();
+      await fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/customer/transactions/' + action.toLowerCase());
+      TestBed.inject(HttpTestingController).verify();
+    },
+  );
+
+  it('makes all eight configured actions keyboard accessible', () => {
+    const { fixture, root } = setup(summarizeAccounts([account()]));
+    fixture.componentRef.setInput('availableApplications', ['INDIVIDUAL', 'JOINT']);
+    fixture.componentRef.setInput('availableTransactions', ['DEPOSIT', 'WITHDRAW', 'TRANSFER']);
+    fixture.detectChanges();
+    const links = root.querySelectorAll<HTMLAnchorElement>('a[href]');
+    expect(links).toHaveLength(8);
+    for (const link of links) expect(link.tabIndex).toBe(0);
+    expect(root.querySelector('button, #inactive, #transactions-unavailable')).toBeNull();
   });
 
   it('points restricted money actions at the eligibility message and applications at theirs', () => {

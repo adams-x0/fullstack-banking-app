@@ -35,11 +35,17 @@
           <dd class="stat-card__value">{{ data.pending.length }}</dd>
         </div>
       </dl>
+      @if (includesSharedBalance()) {
+        <p class="text-muted text-sm mb-0">The total includes each shared joint balance once.</p>
+      }
       @if (data.accounts.length) {
         <div class="preview">
           @for (card of preview(); track card.id) {
             <div class="stack stack--sm">
               <app-account-card [account]="card" />
+              @if (card.type === 'JOINT') {
+                <span class="text-muted text-sm">Shared balance with joint owners</span>
+              }
               <a
                 [routerLink]="[accountsUrl, card.id]"
                 [attr.aria-label]="'View details for account ' + card.id"

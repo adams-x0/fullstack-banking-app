@@ -2,13 +2,17 @@
   display: grid;
   gap: var(--space-2);
 }
+.actions .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 button.btn[aria-disabled] {
   opacity: 1;
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
   background: var(--color-surface-muted);
   border-color: var(--color-border);
-  white-space: normal;
   text-align: start;
   justify-content: flex-start;
 }

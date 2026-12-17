@@ -1,6 +1,10 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  CUSTOMER_DESTINATIONS,
+  FINANCIAL_LINKS,
+} from '../../../../core/constants/customer-destinations';
 import type { Subscription } from 'rxjs';
 import { APP_ROUTES } from '../../../../core/constants/app-routes';
 import { ApiError } from '../../../../core/models/api-error.model';
@@ -27,7 +31,14 @@ export function formatDate(value: string | null): string {
 @Component({
   selector: 'app-account-details',
   standalone: true,
-  imports: [RouterLink, AccountCard, AccountOwnershipInfo, EmptyState, ErrorMessage, LoadingSpinner],
+  imports: [
+    RouterLink,
+    AccountCard,
+    AccountOwnershipInfo,
+    EmptyState,
+    ErrorMessage,
+    LoadingSpinner,
+  ],
   templateUrl: './account-details.html',
   styleUrl: './account-details.css',
 })
@@ -36,13 +47,20 @@ export class AccountDetails {
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
 
+  private readonly destinations = inject(CUSTOMER_DESTINATIONS);
+  protected readonly transactions = FINANCIAL_LINKS.filter((link) =>
+    this.destinations.transactions.includes(link.action),
+  );
   protected readonly routes = APP_ROUTES.customer;
   protected readonly formatDate = formatDate;
 
   /** The ID from the URL, kept as text so no digit is ever lost. */
   protected readonly accountId = signal('');
   protected readonly state = signal<LoadState>('loading');
-  protected readonly account = signal<Account | null>(null);
+  protected readonly account = linkedSignal({
+    source: this.session.user,
+    computation: (): Account | null => null,
+  });
   protected readonly errorMessage = signal('');
 
   protected readonly card = computed(() => {

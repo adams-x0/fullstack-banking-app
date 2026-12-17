@@ -54,7 +54,7 @@ export class CustomerDashboard {
   });
 
   protected readonly request = rxResource({
-    params: () => this.customer()?.userId,
+    params: () => this.customer() ?? undefined,
     stream: () => this.service.getAccounts(),
   });
   protected readonly summary = computed<DashboardAccounts>(() => {

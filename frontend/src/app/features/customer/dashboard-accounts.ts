@@ -1,5 +1,5 @@
-import { formatBalance, type Account } from '../accounts/models/account.model';
-import { allowsBankingOperations } from '../accounts/models/account-status.model';
+import { formatBalance, uniqueAccounts, type Account } from '../accounts/models/account.model';
+import { isApprovedAccount } from '../accounts/utils/account-eligibility.utils';
 
 export type DashboardAccounts =
   | { state: 'loading' | 'error' }
@@ -12,8 +12,8 @@ export type DashboardAccounts =
     };
 
 export function summarizeAccounts(rows: readonly Account[]): DashboardAccounts {
-  const accounts = [...new Map(rows.map((account) => [account.id, account])).values()];
-  const approved = accounts.filter((account) => allowsBankingOperations(account.status));
+  const accounts = uniqueAccounts(rows);
+  const approved = accounts.filter(isApprovedAccount);
   const pending = accounts.filter((account) => account.status === 'PENDING');
   let cents = 0;
   for (const { balanceCents } of approved) {

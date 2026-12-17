@@ -7,13 +7,13 @@ import { InvitationService } from './invitation.service';
 export function pendingInvitations() {
   const session = inject(SessionService);
   const service = inject(InvitationService);
-  const customerId = computed(() => {
+  const customer = computed(() => {
     const user = session.user();
-    return user?.role === 'CUSTOMER' ? user.userId : undefined;
+    return user?.role === 'CUSTOMER' ? user : undefined;
   });
   const request = rxResource({
-    params: customerId,
+    params: customer,
     stream: () => service.getPendingInvitations(),
   });
-  return { customerId, request };
+  return { customer, customerId: computed(() => customer()?.userId), request };
 }

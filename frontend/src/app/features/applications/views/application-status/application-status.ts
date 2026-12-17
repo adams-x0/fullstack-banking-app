@@ -39,12 +39,13 @@ export class ApplicationStatus {
   protected readonly routes = APP_ROUTES.customer;
   protected readonly formatDate = formatDate;
   protected readonly canViewDetails = canViewAccountDetails;
-  protected readonly customerId = computed(() => {
+  private readonly customer = computed(() => {
     const user = this.session.user();
-    return user?.role === 'CUSTOMER' ? user.userId : undefined;
+    return user?.role === 'CUSTOMER' ? user : undefined;
   });
+  protected readonly customerId = computed(() => this.customer()?.userId);
   protected readonly request = rxResource({
-    params: this.customerId,
+    params: this.customer,
     stream: () => this.service.getAccounts(),
   });
   protected readonly criteria = linkedSignal<AccountFilter>(() => {
@@ -53,9 +54,7 @@ export class ApplicationStatus {
   });
   protected readonly applications = computed(() => {
     if (!this.request.hasValue()) return [];
-    // An accepted joint owner may be tracking an application submitted by someone else.
-    const byId = new Map(this.request.value().map((account) => [account.id, account]));
-    return [...byId.values()];
+    return this.request.value();
   });
   protected readonly matches = computed(() => filterAccounts(this.applications(), this.criteria()));
 }

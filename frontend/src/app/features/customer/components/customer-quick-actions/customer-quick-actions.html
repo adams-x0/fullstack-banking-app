@@ -17,7 +17,7 @@
     <div class="actions">
       @for (link of financial(); track link.action) {
         @if (link.availability.allowed && link.implemented) {
-          <a class="btn btn--secondary" [routerLink]="link.url"
+          <a class="btn btn--secondary" [routerLink]="link.route"
             ><app-icon [name]="link.icon" />{{ link.label }}</a
           >
         } @else {
@@ -33,10 +33,16 @@
           </button>
         }
       }
-      @for (action of unavailable; track action.icon) {
-        <button type="button" class="btn" aria-disabled="true" aria-describedby="inactive">
-          <app-icon [name]="action.icon" />{{ action.label }}
-        </button>
+      @for (link of applications; track link.type) {
+        @if (availableApplications().includes(link.type)) {
+          <a class="btn btn--secondary" [routerLink]="link.route">
+            <app-icon [name]="link.icon" />{{ link.label }}
+          </a>
+        } @else {
+          <button type="button" class="btn" aria-disabled="true" aria-describedby="inactive">
+            <app-icon [name]="link.icon" />{{ link.label }}
+          </button>
+        }
       }
     </div>
     <p id="eligibility" class="text-sm text-muted mb-0" aria-live="polite">
@@ -45,13 +51,15 @@
           'Deposits, withdrawals and transfers use your approved accounts. The bank still checks every transaction.'
       }}
     </p>
-    @if (availableTransactions().length < financial().length) {
+    @if (missingTransactions()) {
       <p id="transactions-unavailable" class="text-muted text-sm mb-0">
         Disabled transaction options are not available online yet.
       </p>
     }
-    <p id="inactive" class="text-muted text-sm mb-0">
-      New individual and joint application forms aren't available yet.
-    </p>
+    @if (missingApplications()) {
+      <p id="inactive" class="text-muted text-sm mb-0">
+        Disabled account application forms are not available online yet.
+      </p>
+    }
   </div>
 </section>

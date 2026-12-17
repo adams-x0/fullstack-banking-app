@@ -10,7 +10,7 @@ The dashboard reads the customer from `SessionService.user()`. Login populates t
 
 | Component | Responsibility |
 | --- | --- |
-| CustomerDashboard | Owns separate account and invitation resources keyed by customer ID. A new visit reloads both lists once. Changing customer or leaving the view cancels outstanding reads. |
+| CustomerDashboard | Owns separate account and invitation resources keyed by the verified session identity, including a new login with the same user ID. A new visit reloads both lists once. Changing customer or leaving the view cancels outstanding reads. |
 | CustomerProfileSummary | Greets the user by username and displays the role label and shared user icon. A blank username gets a generic greeting. The session contract provides no personal names or email. |
 | CustomerAccountOverview | Displays counts, approved balance and up to three AccountCards in service order. Links to the list and individual details. Emits retry to the parent. |
 | CustomerQuickActions | Links to accounts, application status and invitations even with no approved accounts. Money actions require both eligibility and an implemented transaction view. The two application submission forms are still unavailable. |
@@ -20,7 +20,7 @@ The dashboard reads the customer from `SessionService.user()`. Login populates t
 
 `AccountService.getAccounts()` reads `GET /api/accounts` through the existing HTTP interceptors. Spring selects accounts by accepted ownership for the signed-in customer. The dashboard never supplies a customer ID. The existing service maps responses into Account objects and filters invalid records. Details load separately through the accounts feature at `GET /api/accounts/{id}`.
 
-`dashboard-accounts.ts` groups mapped accounts by ID, keeping the last record per ID. Counts cover all unique accounts. Only statuses accepted by `allowsBankingOperations` (currently APPROVED) contribute to the combined balance. Each approved joint account contributes its full balance once. This figure makes no claim about withdrawable funds. The dashboard adds integer cents and uses `formatBalance` for USD. Missing or unsafe approved cents or an unsafe sum produce “Balance unavailable”. No approved accounts gives $0.00.
+`dashboard-accounts.ts` groups mapped accounts by ID, keeping the last record per ID. Counts cover all unique accounts. Only accounts accepted by the BANK-46 `isApprovedAccount` check contribute to the combined balance. Each approved joint account contributes its full balance once. This figure makes no claim about withdrawable funds. The dashboard adds integer cents and uses `formatBalance` for USD. Missing or unsafe approved cents or an unsafe sum produce “Balance unavailable”. No approved accounts gives $0.00.
 
 PENDING accounts represent applications in progress, including joint accounts visible to an accepted owner. Their `appliedAt` is the application date. Invitations are separate from these records.
 
@@ -32,8 +32,17 @@ Account loading uses LoadingSpinner. Empty results show zero totals, EmptyState 
 
 | Destination under /customer | Integration still needed |
 | --- | --- |
-| transactions/deposit, transactions/withdraw, transactions/transfer | As each transaction page ships, include its FinancialAction in the dashboard's `availableTransactions` input on CustomerQuickActions. The existing `getCollectionAvailability` check must also pass. |
-| applications/individual, applications/joint | Disabled. Link to each form once implemented. |
+| applications/individual, applications/joint | BANK-50 must supply the two forms. Enable INDIVIDUAL and JOINT independently. |
+| transactions/deposit, transactions/withdraw | BANK-55 must supply the two workflows. Enable DEPOSIT and WITHDRAW independently. |
+| transactions/transfer | BANK-56 must supply the workflow. Enable TRANSFER separately. |
+
+### Connecting a completed destination
+
+1. Replace the corresponding placeholder in the feature route array. Check direct navigation and refresh with the customer guards enabled. Customer and administrator transaction routes currently share an array, so keep customer-only views out of the admin area.
+2. Add the matching value to the appropriate list in `CUSTOMER_DESTINATIONS` in `core/constants/customer-destinations.ts`. The default lists are empty. The dashboard, sidebar and account views share this configuration. Tests can supply a subset independently.
+3. Application links work even if account retrieval fails. Financial links additionally require BANK-46 eligibility. Dashboard links omit `accountId` so the destination must provide account selection. Card links pass the ID as a hint. Recheck it against accessible eligible accounts.
+4. After a confirmed submission or transaction, navigate back to the dashboard, tracker or affected account. Each mounted view reads current server data once. Avoid a separate pre-navigation read. If a future workflow stays on its own page, refresh its affected data there. Never resubmit a failed operation automatically.
+5. Verify the actual successful operation and updated balances or statuses before closing the dependency. Navigation tests with configured destinations only establish the link contract.
 
 ### Application status
 

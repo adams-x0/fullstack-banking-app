@@ -17,6 +17,8 @@ export const APP_ROUTES = {
     dashboard: '/customer/dashboard',
     accounts: '/customer/accounts',
     applications: '/customer/applications',
+    individualApplication: '/customer/applications/individual',
+    jointApplication: '/customer/applications/joint',
     invitations: '/customer/invitations',
     transactions: '/customer/transactions',
     deposit: '/customer/transactions/deposit',

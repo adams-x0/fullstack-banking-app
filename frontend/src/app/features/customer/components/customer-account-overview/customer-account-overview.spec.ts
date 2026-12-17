@@ -40,6 +40,8 @@ describe('CustomerAccountOverview', () => {
       '2',
       '1',
     ]);
+    expect(root.textContent).toContain('includes each shared joint balance once');
+    expect(root.textContent).toContain('Shared balance with joint owners');
     expect(root.querySelectorAll('app-account-card')).toHaveLength(3);
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/customer/accounts');
     expect(root.querySelector('a[href="/customer/accounts/2"]')).toBeTruthy();

@@ -21,9 +21,21 @@ describe('NAVIGATION_CONFIG', () => {
       'My Accounts',
       'Applications',
       'Invitations',
-      'Transactions',
     ]);
-    expect(labels('CUSTOMER')).toEqual(expect.arrayContaining(['Deposit', 'Withdraw', 'Transfer']));
+    expect(labels('CUSTOMER')).not.toContain('Deposit');
+  });
+
+  it('includes only independently available customer destinations', () => {
+    const links = flattenNavigation(
+      getNavigationForRole('CUSTOMER', {
+        applications: ['JOINT'],
+        transactions: ['TRANSFER'],
+      }),
+    ).map((link) => link.route);
+    expect(links).toContain('/customer/applications/joint');
+    expect(links).toContain('/customer/transactions/transfer');
+    expect(links).not.toContain('/customer/applications/individual');
+    expect(links).not.toContain('/customer/transactions/deposit');
   });
 
   it('gives employees review pages only, with no money movement', () => {

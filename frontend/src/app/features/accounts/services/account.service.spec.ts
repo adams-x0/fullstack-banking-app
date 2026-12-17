@@ -147,6 +147,42 @@ describe('AccountService', () => {
       expect(result).toBeUndefined();
     });
 
+    it('does not send a delayed account request after logout', () => {
+      const pending = service.getAccounts();
+      session.clear();
+      pending.subscribe();
+      requests.expectNone('/api/accounts');
+    });
+
+    it('ignores the previous login even when the same customer returns', () => {
+      let result: Account[] | undefined;
+      service.getAccounts().subscribe((rows) => (result = rows));
+      session.clear();
+      session.setUser({ userId: 7, username: 'jdoe', role: 'CUSTOMER' });
+      requests.expectOne('/api/accounts').flush([response()]);
+      expect(result).toBeUndefined();
+      expect(service.eligibleTransactions()).toEqual([]);
+    });
+
+    it('only shares current eligibility and counts a duplicate account once', () => {
+      let result: Account[] | undefined;
+      service.getAccounts().subscribe((rows) => (result = rows));
+      requests.expectOne('/api/accounts').flush([response(), response({ balance: 2 })]);
+      expect(result).toHaveLength(1);
+      expect(result?.[0].balanceCents).toBe(200);
+      expect(service.eligibleTransactions()).toEqual(['DEPOSIT', 'WITHDRAW', 'TRANSFER']);
+      session.clear();
+      expect(service.eligibleTransactions()).toEqual([]);
+    });
+
+    it('does not offer actions for mismatched details', () => {
+      let error: unknown;
+      service.getAccountById('42').subscribe({ error: (e) => (error = e) });
+      requests.expectOne('/api/accounts/42').flush(response({ accountId: 43 }));
+      expect(error).toMatchObject({ code: 'INVALID_RESPONSE' });
+      expect(service.eligibleTransactions()).toEqual([]);
+    });
+
     it('drops a response that arrives after logout', () => {
       let result: Account | undefined;
       service.getAccountById('42').subscribe((account) => (result = account));

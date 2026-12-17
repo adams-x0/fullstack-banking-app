@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { CUSTOMER_DESTINATIONS } from '../../../../core/constants/customer-destinations';
+import { FINANCIAL_ACTIONS } from '../../models/account-action.model';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, throwError, type Observable } from 'rxjs';
 import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
@@ -43,6 +45,7 @@ describe('AccountDetails', () => {
     });
     TestBed.configureTestingModule({
       providers: [
+        { provide: CUSTOMER_DESTINATIONS, useValue: { applications: [], transactions: FINANCIAL_ACTIONS } },
         provideRouter([{ path: 'customer/accounts/:id', component: AccountDetails }]),
         { provide: AccountService, useValue: { getAccountById } },
         { provide: SessionService, useValue: { user: signal({ userId: CUSTOMER_ID }) } },

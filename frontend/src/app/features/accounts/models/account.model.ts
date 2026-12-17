@@ -25,7 +25,7 @@ export interface Account {
  * (missing or invalid ID, or an account type we don't know).
  */
 export function toAccount(response: AccountResponse): Account | null {
-  if (!Number.isSafeInteger(response.accountId) || response.accountId <= 0) {
+  if (!response || !Number.isSafeInteger(response.accountId) || response.accountId <= 0) {
     return null;
   }
   if (!isAccountType(response.accountType)) {
@@ -72,4 +72,9 @@ export function toAccountCardData(account: Account): AccountCardData {
     status: account.status,
     balanceText: formatBalance(account.balanceCents),
   };
+}
+
+// Keep the last row per ID so repeated records cannot inflate counts or balances.
+export function uniqueAccounts(accounts: readonly Account[]): Account[] {
+  return [...new Map(accounts.map((account) => [account.id, account])).values()];
 }
