@@ -287,6 +287,13 @@ describe('customer account details route', () => {
         provideHttpClientTesting(),
       ],
     });
+
+    // Most tests in this group open customer-only account routes.
+    TestBed.inject(SessionService).setUser({
+      userId: 7,
+      username: 'test-customer',
+      role: 'CUSTOMER',
+    });
   });
 
   const response = {
@@ -337,6 +344,11 @@ describe('customer account details route', () => {
   });
 
   it('keeps the administrator account page separate', async () => {
+    TestBed.inject(SessionService).setUser({
+      userId: 8,
+      username: 'test-admin',
+      role: 'ADMIN',
+    });
     const harness = await RouterTestingHarness.create('/admin/accounts/1001');
     expect(harness.routeNativeElement?.querySelector('app-account-details')).toBeNull();
     TestBed.inject(HttpTestingController).expectNone('/api/accounts/1001');

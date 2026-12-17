@@ -1,13 +1,13 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../../../app.routes';
 import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { SessionService } from '../../../../core/services/session.service';
 import { dashboardLayoutRoutes } from '../../../../layouts/dashboard-layout/dashboard-layout.routes';
 import { CustomerDashboard } from './customer-dashboard';
+import { provideRouter, Router } from '@angular/router';
 
 const customer = { userId: 7, username: 'ash', role: 'CUSTOMER' } as const;
 const invitationsUrl = '/api/accounts/invitations';
@@ -156,8 +156,16 @@ describe('CustomerDashboard', () => {
   });
 });
 
-it('leaves the unguarded dashboard out of production routing', async () => {
+it('redirects a signed-out dashboard visitor to login', async () => {
   TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
-  const harness = await RouterTestingHarness.create('/customer/dashboard');
-  expect(harness.routeNativeElement?.matches('app-not-found')).toBe(true);
+
+  await RouterTestingHarness.create('/customer/dashboard');
+
+  // The production router now mounts the dashboard behind its auth guard.
+  const router = TestBed.inject(Router);
+  const destination = router.parseUrl(router.url);
+
+  expect(destination.root.children['primary']?.segments.map((segment) => segment.path))
+    .toEqual(['login']);
+  expect(destination.queryParams['returnUrl']).toBe('/customer/dashboard');
 });

@@ -5,6 +5,8 @@ import { routes } from './app.routes';
 import { dashboardLayoutRoutes } from './layouts/dashboard-layout/dashboard-layout.routes';
 import type { UserRole } from './core/models/user-role.model';
 import { SessionService } from './core/services/session.service';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 describe('application routes', () => {
   beforeEach(() => {
@@ -53,7 +55,13 @@ describe('application routes', () => {
 
 describe('prepared dashboard routes in a test-only router', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter(dashboardLayoutRoutes)] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(dashboardLayoutRoutes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
   });
   function signInForDashboardRoute(url: string): void {
   const area = url.split('/')[1];
@@ -90,7 +98,11 @@ describe('prepared dashboard routes in a test-only router', () => {
   });
 
   it('loads invitations in the prepared dashboard layout', async () => {
+    // The customer guard needs a signed-in customer before it opens this route.
+    signInForDashboardRoute('/customer/invitations');
     const harness = await RouterTestingHarness.create('/customer/invitations');
+    TestBed.inject(HttpTestingController).expectOne('/api/accounts/invitations').flush([]);
+    harness.detectChanges();
     expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
     expect(
       harness.routeNativeElement?.querySelector('main app-joint-invitations h1')?.textContent,
