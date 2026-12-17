@@ -1,0 +1,93 @@
+<section class="card" [attr.aria-labelledby]="ids.title">
+  <div class="card__body stack">
+    <h2 class="card__title" [id]="ids.title">Search and Filter Accounts</h2>
+
+    <form class="filter-grid" role="search" (submit)="$event.preventDefault()">
+      <div class="form-field search-field">
+        <label class="form-label" [for]="ids.search">Search account</label>
+        <input
+          class="form-control search"
+          type="search"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="30"
+          placeholder="Enter account ID"
+          [id]="ids.search"
+          [value]="filter().search"
+          (input)="onSearch($event)"
+        />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" [for]="ids.type">Account type</label>
+        <select class="form-control type" [id]="ids.type" (change)="onTypeChange($event)">
+          @for (option of typeOptions; track option.value) {
+            <option [value]="option.value" [selected]="option.value === filter().accountType">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" [for]="ids.status">Account status</label>
+        <select class="form-control status" [id]="ids.status" (change)="onStatusChange($event)">
+          @for (option of statusOptions; track option.value) {
+            <option [value]="option.value" [selected]="option.value === filter().accountStatus">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </div>
+    </form>
+
+    <div class="filter-footer">
+      <p class="result-count" role="status">{{ summary() }}</p>
+
+      @if (isActive()) {
+        <ul class="active-filters" aria-label="Active filters">
+          @if (search()) {
+            <li>
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm clear-search"
+                [attr.aria-label]="'Clear search ' + search()"
+                (click)="clearSearch()"
+              >
+                Search: {{ search() }} <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          }
+          @if (filter().accountType !== 'ALL') {
+            <li>
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm clear-type"
+                [attr.aria-label]="'Clear account type filter ' + typeLabel()"
+                (click)="clearType()"
+              >
+                Type: {{ typeLabel() }} <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          }
+          @if (filter().accountStatus !== 'ALL') {
+            <li>
+              <button
+                type="button"
+                class="btn btn--secondary btn--sm clear-status"
+                [attr.aria-label]="'Clear account status filter ' + statusLabel()"
+                (click)="clearStatus()"
+              >
+                Status: {{ statusLabel() }} <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+
+      <button type="button" class="btn btn--ghost btn--sm reset" (click)="resetFilters()">
+        Reset Filters
+      </button>
+    </div>
+  </div>
+</section>

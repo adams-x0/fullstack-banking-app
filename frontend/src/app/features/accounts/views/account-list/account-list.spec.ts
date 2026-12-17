@@ -249,3 +249,157 @@ describe('customer account routes', () => {
     TestBed.inject(HttpTestingController).expectNone('/api/accounts');
   });
 });
+
+describe('AccountList search and filters', () => {
+  let responses: Subject<Account[]>[];
+  let getAccounts: ReturnType<typeof vi.fn<() => Observable<Account[]>>>;
+
+  /** The example account collection from the BANK-45 ticket. */
+  const ACCOUNTS: Account[] = [
+    account({ id: '10001', type: 'INDIVIDUAL', status: 'APPROVED', balanceCents: 750000 }),
+    account({ id: '10002', type: 'JOINT', status: 'APPROVED', balanceCents: 500000 }),
+    account({ id: '10003', type: 'INDIVIDUAL', status: 'PENDING', balanceCents: 0 }),
+    account({ id: '20001', type: 'JOINT', status: 'DENIED', balanceCents: 0 }),
+    account({ id: '20002', type: 'INDIVIDUAL', status: 'CANCELLED', balanceCents: 0 }),
+  ];
+
+  function setup() {
+    responses = [];
+    getAccounts = vi.fn(() => {
+      const response = new Subject<Account[]>();
+      responses.push(response);
+      return response;
+    });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AccountService, useValue: { getAccounts } }],
+    });
+    const fixture = TestBed.createComponent(AccountList);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const answer = (accounts: Account[]) => {
+      responses.at(-1)!.next(accounts);
+      responses.at(-1)!.complete();
+      fixture.detectChanges();
+    };
+    const shownIds = () =>
+      Array.from(root.querySelectorAll('.account-item app-account-card p')).map((p) =>
+        p.textContent?.replace('Account', '').trim(),
+      );
+    const search = (value: string) => {
+      const input = root.querySelector<HTMLInputElement>('app-account-filters input.search')!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const choose = (selector: 'select.type' | 'select.status', value: string) => {
+      const select = root.querySelector<HTMLSelectElement>(`app-account-filters ${selector}`)!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    const count = () => root.querySelector('.result-count')?.textContent;
+    return { fixture, root, answer, shownIds, search, choose, count };
+  }
+
+  it('shows every account and the full count before any filter is used', () => {
+    const { answer, shownIds, count } = setup();
+    answer(ACCOUNTS);
+    expect(shownIds()).toEqual(['10001', '10002', '10003', '20001', '20002']);
+    expect(count()).toBe('Showing 5 of 5 accounts');
+  });
+
+  it('narrows the list with search, type, and status together, without calling the API again', () => {
+    const { answer, shownIds, search, choose, count } = setup();
+    answer(ACCOUNTS);
+
+    search('100');
+    expect(shownIds()).toEqual(['10001', '10002', '10003']);
+    choose('select.type', 'JOINT');
+    choose('select.status', 'APPROVED');
+    expect(shownIds()).toEqual(['10002']);
+    expect(count()).toBe('Showing 1 of 5 accounts');
+    expect(getAccounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps financial actions only on approved accounts in filtered results', () => {
+    const { root, answer, search } = setup();
+    answer(ACCOUNTS);
+    search('1000');
+    const [approved, , pending] = Array.from(root.querySelectorAll('.account-item'));
+    expect(approved.textContent).toContain('Deposit');
+    expect(pending.textContent).not.toContain('Deposit');
+    expect(pending.textContent).toContain('available only for approved accounts');
+  });
+
+  it('shows "No Matching Accounts", not "No Bank Accounts", and Reset Filters brings every account back', () => {
+    const { root, answer, search, shownIds, fixture } = setup();
+    answer(ACCOUNTS);
+    search('999');
+
+    const empty = root.querySelector('app-empty-state')!;
+    expect(empty.textContent).toContain('No Matching Accounts');
+    expect(empty.textContent).not.toContain('No Bank Accounts');
+    expect(root.querySelector('.result-count')?.textContent).toBe('Showing 0 of 5 accounts');
+
+    empty.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(shownIds()).toHaveLength(5);
+    expect(root.querySelector('app-empty-state')).toBeNull();
+    expect(root.querySelector<HTMLInputElement>('input.search')!.value).toBe('');
+  });
+
+  it('hides the filters when the customer has no accounts at all', () => {
+    const { root, answer } = setup();
+    answer([]);
+    expect(root.querySelector('app-account-filters')).toBeNull();
+    expect(root.querySelector('app-empty-state')?.textContent).toContain('No Bank Accounts');
+  });
+
+  it('shows a loading error, not "No Matching Accounts", when loading fails', () => {
+    const { fixture, root } = setup();
+    responses[0].error(new ApiError(500, 'DATABASE_ERROR', 'Server problem.'));
+    fixture.detectChanges();
+    expect(root.querySelector('app-error-message')).not.toBeNull();
+    expect(root.textContent).not.toContain('No Matching Accounts');
+    expect(root.querySelector('app-account-filters')).toBeNull();
+  });
+
+  it('keeps the filters and applies them to the refreshed accounts', () => {
+    const { root, answer, choose, shownIds, fixture } = setup();
+    answer(ACCOUNTS);
+    choose('select.type', 'JOINT');
+    expect(shownIds()).toEqual(['10002', '20001']);
+
+    root.querySelector<HTMLButtonElement>('.refresh')!.click();
+    fixture.detectChanges();
+    answer([...ACCOUNTS, account({ id: '30001', type: 'JOINT', status: 'PENDING' })]);
+    expect(shownIds()).toEqual(['10002', '20001', '30001']);
+    expect(root.querySelector<HTMLSelectElement>('select.type')!.value).toBe('JOINT');
+    expect(root.querySelector('.result-count')?.textContent).toBe('Showing 3 of 6 accounts');
+  });
+
+  it('keeps the filters after a failed refresh and applies them when Try again succeeds', () => {
+    const { root, answer, choose, shownIds, fixture } = setup();
+    answer(ACCOUNTS);
+    choose('select.status', 'DENIED');
+
+    root.querySelector<HTMLButtonElement>('.refresh')!.click();
+    fixture.detectChanges();
+    responses[1].error(new ApiError(0, 'UNKNOWN_ERROR', 'Check your connection.'));
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('.retry')!.click();
+    fixture.detectChanges();
+    answer(ACCOUNTS);
+    expect(shownIds()).toEqual(['20001']);
+  });
+
+  it('never stores account IDs or search text in browser storage', () => {
+    const local = vi.spyOn(Storage.prototype, 'setItem');
+    const { answer, search, choose } = setup();
+    answer(ACCOUNTS);
+    search('10001');
+    choose('select.type', 'INDIVIDUAL');
+    expect(local).not.toHaveBeenCalled();
+    local.mockRestore();
+  });
+});

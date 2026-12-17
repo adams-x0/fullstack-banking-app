@@ -27,6 +27,15 @@
     </div>
   }
   @default {
+    @if (accounts().length) {
+      <app-account-filters
+        class="filters"
+        [(filter)]="criteria"
+        [total]="accounts().length"
+        [matching]="items().length"
+      />
+    }
+
     @if (isLoading()) {
       <app-loading-spinner
         [label]="accounts().length ? 'Refreshing your accounts' : 'Loading your accounts'"
@@ -39,6 +48,16 @@
         description="You do not currently have any bank accounts. Apply for an individual or joint account to get started."
         actionLabel="Apply for an Account"
         (actionRequested)="applyForAccount()"
+      />
+    }
+
+    @if (state() === 'loaded' && accounts().length > 0 && items().length === 0) {
+      <app-empty-state
+        class="no-matches"
+        title="No Matching Accounts"
+        description="No accounts match your current search and filter criteria. Try adjusting your search or resetting the filters."
+        actionLabel="Reset Filters"
+        (actionRequested)="resetFilters()"
       />
     }
 

@@ -7,9 +7,12 @@ import { AccountCard } from '../../../../shared/components/account-card/account-
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { ErrorMessage } from '../../../../shared/components/error-message/error-message';
 import { LoadingSpinner } from '../../../../shared/components/loading-spinner/loading-spinner';
+import { AccountFilters } from '../../components/account-filters/account-filters';
+import { DEFAULT_ACCOUNT_FILTER, type AccountFilter } from '../../models/account-filter.model';
 import { allowsBankingOperations } from '../../models/account-status.model';
 import { toAccountCardData, type Account } from '../../models/account.model';
 import { AccountService } from '../../services/account.service';
+import { filterAccounts } from '../../utils/account-filter.utils';
 
 /** loading = a request is running; loaded = the last request succeeded; error = it failed. */
 type LoadState = 'loading' | 'loaded' | 'error';
@@ -21,7 +24,7 @@ type LoadState = 'loading' | 'loaded' | 'error';
 @Component({
   selector: 'app-account-list',
   standalone: true,
-  imports: [RouterLink, AccountCard, EmptyState, ErrorMessage, LoadingSpinner],
+  imports: [RouterLink, AccountCard, AccountFilters, EmptyState, ErrorMessage, LoadingSpinner],
   templateUrl: './account-list.html',
   styleUrl: './account-list.css',
 })
@@ -35,20 +38,18 @@ export class AccountList {
   protected readonly errorMessage = signal('');
 
   /**
-   * Which accounts to show. The search and filtering story sets this;
-   * until then every account is shown.
+   * Search and filter criteria. Kept in memory only (never in browser storage), kept
+   * across refreshes, and gone when the page closes, e.g. on logout.
    */
-  readonly filter = signal<(account: Account) => boolean>(() => true);
+  protected readonly criteria = signal<AccountFilter>({ ...DEFAULT_ACCOUNT_FILTER });
 
-  /** The accounts to render, each with the data the shared account card needs. */
+  /** The matching accounts to render, each with the data the shared account card needs. */
   protected readonly items = computed(() =>
-    this.accounts()
-      .filter(this.filter())
-      .map((account) => ({
-        account,
-        card: toAccountCardData(account),
-        canTransact: allowsBankingOperations(account.status),
-      })),
+    filterAccounts(this.accounts(), this.criteria()).map((account) => ({
+      account,
+      card: toAccountCardData(account),
+      canTransact: allowsBankingOperations(account.status),
+    })),
   );
 
   protected readonly isLoading = computed(() => this.state() === 'loading');
@@ -63,6 +64,10 @@ export class AccountList {
   /** Loads the accounts again. Ignored while a request is already running. */
   refresh(): void {
     this.load();
+  }
+
+  protected resetFilters(): void {
+    this.criteria.set({ ...DEFAULT_ACCOUNT_FILTER });
   }
 
   protected applyForAccount(): void {
