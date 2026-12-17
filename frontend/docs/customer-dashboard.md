@@ -2,9 +2,7 @@
 
 ## Route and session
 
-`customer.routes.ts` lazy-loads `CustomerDashboard` at `/customer/dashboard` under the existing Dashboard Layout. The layout supplies the header, responsive sidebar, skip link and logout. The customer root redirects to this page in the prepared route tree.
-
-**Production access is pending.** The root router deliberately excludes the entire dashboard branch. Customer URLs currently show Page not found. The authentication and authorization owners must restore sessions on direct loads, enforce role access and mount the guarded branch before the wildcard. Verify login redirects, session expiry, logout and wrong-role navigation at that point.
+`customer.routes.ts` lazy-loads `CustomerDashboard` at `/customer/dashboard` under Dashboard Layout. The production router mounts this layout with the existing authentication and customer guards. The layout supplies the header, responsive sidebar, skip link and logout. The customer root redirects to the dashboard.
 
 The dashboard reads the customer from `SessionService.user()`. Login populates this signal. Session restoration via `AuthService.getCurrentUser()` (`GET /api/auth/me`) belongs upstream. With no customer session the view only shows a sign-in prompt and makes no account request. This display check cannot replace guards or server authorization.
 
@@ -15,7 +13,7 @@ The dashboard reads the customer from `SessionService.user()`. Login populates t
 | CustomerDashboard | Owns separate account and invitation resources keyed by customer ID. A new visit reloads both lists once. Changing customer or leaving the view cancels outstanding reads. |
 | CustomerProfileSummary | Greets the user by username and displays the role label and shared user icon. A blank username gets a generic greeting. The session contract provides no personal names or email. |
 | CustomerAccountOverview | Displays counts, approved balance and up to three AccountCards in service order. Links to the list and individual details. Emits retry to the parent. |
-| CustomerQuickActions | Links to accounts and invitations, including when the customer has no approved accounts. Deposit, Withdraw and Transfer become links once at least one account is approved (`getCollectionAvailability`, see accounts.md "Account action eligibility"). Otherwise they stay disabled and show the reason. Applications stay disabled. |
+| CustomerQuickActions | Links to accounts, application status and invitations even with no approved accounts. Money actions require both eligibility and an implemented transaction view. The two application submission forms are still unavailable. |
 | PendingApplicationsInvitations | Shows pending accounts with AccountStatusBadge, type, application date when present and detail links. Accepts independent invitation state. Both previews show up to three items and the full count when loaded. |
 
 ### Accounts and balances
@@ -30,12 +28,20 @@ PENDING accounts represent applications in progress, including joint accounts vi
 
 Account loading uses LoadingSpinner. Empty results show zero totals, EmptyState and no pending applications. A failed request keeps the profile, navigation and invitations independent. The global interceptor supplies the error banner. The overview offers one retry for all account-dependent sections without repeating the server error. Eligibility remains unknown while loading or after a failure.
 
-Within the prepared route tree, `/customer/accounts` and `/customer/accounts/:id` render the existing list and detail views. Both the invitation preview and quick actions link to `/customer/invitations` using APP_ROUTES. The following destinations still resolve to RouteUnavailable.
+`/customer/accounts` and `/customer/accounts/:id` render the existing list and detail views. Both the invitation preview and quick actions link to `/customer/invitations` using APP_ROUTES. The following destinations still resolve to RouteUnavailable.
 
 | Destination under /customer | Integration still needed |
 | --- | --- |
-| transactions/deposit, transactions/withdraw, transactions/transfer | Quick actions already link here when an approved account exists. Build the pages and let the customer choose from `getEligibleAccounts`. |
+| transactions/deposit, transactions/withdraw, transactions/transfer | As each transaction page ships, include its FinancialAction in the dashboard's `availableTransactions` input on CustomerQuickActions. The existing `getCollectionAvailability` check must also pass. |
 | applications/individual, applications/joint | Disabled. Link to each form once implemented. |
+
+### Application status
+
+`/customer/applications` opens the read-only application tracker. The dashboard preview links to `?status=PENDING` when pending accounts exist. Otherwise it links to the full history. Individual preview links still open account details. The preview reuses the dashboard's account data. Opening the tracker or requesting a refresh loads one current list from AccountService.
+
+The tracker shows the current status for each distinct accessible account, including applications for joint accounts the customer joined. It distinguishes applicants from other joint owners. It uses the account ID, application date and review date when available. The API supplies no separate application ID, event log or denial reason. Unaccepted invitations remain separate.
+
+The status query parameter sets the initial filter. Search, type and status changes use the existing account filters locally. Unknown statuses remain visible under All Statuses. A failed request offers retry and never displays an empty result as a substitute.
 
 ### Joint invitations
 
@@ -55,4 +61,4 @@ npm.cmd run build
 npm.cmd test -- --watch=false
 ```
 
-The Vitest suite uses Angular TestBed, RouterTestingHarness and HTTP testing fixtures. It mounts the prepared route tree in isolation and checks production routing separately. Once the guards ship, update the inactive-route assertion and verify authorized direct loads, navigation back from details, retry and keyboard access at mobile, tablet and desktop widths using a safe test session.
+The Vitest suite uses Angular TestBed, RouterTestingHarness and HTTP testing fixtures. It tests the dashboard layout and production routing, including signed-out and wrong-role access. For live verification use a safe customer test session to check deep links, refresh, filters, navigation back from details and session expiry.

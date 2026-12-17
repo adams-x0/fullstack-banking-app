@@ -24,5 +24,6 @@ export class PendingApplicationsInvitations {
   readonly invitations = input<InvitationSummary>({ state: 'unavailable' });
   readonly retryInvitations = output<void>();
   protected readonly invitationsUrl = APP_ROUTES.customer.invitations;
+  protected readonly applicationsUrl = APP_ROUTES.customer.applications;
   protected readonly accountsUrl = APP_ROUTES.customer.accounts;
 }

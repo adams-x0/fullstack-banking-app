@@ -27,7 +27,10 @@ const FINANCIAL_LINKS: readonly {
 export class CustomerQuickActions {
   readonly summary = input.required<DashboardAccounts>();
   protected readonly accountsUrl = APP_ROUTES.customer.accounts;
+  protected readonly applicationsUrl = APP_ROUTES.customer.applications;
   protected readonly invitationsUrl = APP_ROUTES.customer.invitations;
+  // Enable destinations individually as the transaction views replace their placeholders.
+  readonly availableTransactions = input<readonly FinancialAction[]>([]);
 
   /** Deposit, withdraw and transfer, each checked with the shared account eligibility rules. */
   protected readonly financial = computed(() => {
@@ -35,6 +38,7 @@ export class CustomerQuickActions {
     const accounts = data.state === 'loaded' ? data.accounts : null;
     return FINANCIAL_LINKS.map((link) => ({
       ...link,
+      implemented: this.availableTransactions().includes(link.action),
       availability: getCollectionAvailability(data.state, accounts, link.action),
     }));
   });

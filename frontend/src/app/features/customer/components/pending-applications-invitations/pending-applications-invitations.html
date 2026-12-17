@@ -32,8 +32,12 @@
         } @empty {
           <p>No pending applications.</p>
         }
-        @if (data.pending.length > 3) {
-          <a [routerLink]="accountsUrl">View all accounts</a>
+        @if (data.pending.length) {
+          <a [routerLink]="applicationsUrl" [queryParams]="{ status: 'PENDING' }"
+            >View all pending applications</a
+          >
+        } @else {
+          <a [routerLink]="applicationsUrl">View application history</a>
         }
       }
     }

@@ -37,9 +37,16 @@ describe('PendingApplicationsInvitations', () => {
     );
     fixture.detectChanges();
     expect(root.querySelector('strong')?.textContent).toBe('1');
-    expect(root.querySelectorAll('a')).toHaveLength(1);
+    expect(root.querySelectorAll('a')).toHaveLength(2);
+    expect(root.querySelector('a[href="/customer/applications?status=PENDING"]')).toBeTruthy();
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/customer/accounts/1');
     expect(root.textContent).toContain('Applied Mar 10, 2026');
+  });
+  it('links to all applications when none are pending', () => {
+    const { root } = setup();
+    expect(root.querySelector('a[href="/customer/applications"]')?.textContent).toContain(
+      'history',
+    );
   });
   it('distinguishes unavailable, empty and populated invitations', () => {
     const { root, show } = setup();

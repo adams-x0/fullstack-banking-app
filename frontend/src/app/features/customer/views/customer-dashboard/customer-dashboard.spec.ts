@@ -75,6 +75,29 @@ describe('CustomerDashboard', () => {
     expect(root.textContent).toContain('No accounts yet');
   });
 
+  it('links to tracking without extra dashboard reads and keeps the preview concise', async () => {
+    const fixture = TestBed.createComponent(CustomerDashboard);
+    fixture.detectChanges();
+    http
+      .expectOne('/api/accounts')
+      .flush([row, row, ...[43, 44, 45].map((accountId) => ({ ...row, accountId }))]);
+    http.expectOne(invitationsUrl).flush([]);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('#applications + strong')?.textContent).toBe('4');
+    expect(
+      root.querySelectorAll('app-pending-applications-invitations app-account-status-badge'),
+    ).toHaveLength(3);
+    expect(
+      root.querySelector('app-customer-quick-actions a[href="/customer/applications"]'),
+    ).toBeTruthy();
+    expect(
+      root.querySelector(
+        'app-pending-applications-invitations a[href="/customer/applications?status=PENDING"]',
+      ),
+    ).toBeTruthy();
+  });
+
   it('keeps the profile and actions through loading, failure and retry', async () => {
     const fixture = TestBed.createComponent(CustomerDashboard);
     fixture.detectChanges();
@@ -165,7 +188,8 @@ it('redirects a signed-out dashboard visitor to login', async () => {
   const router = TestBed.inject(Router);
   const destination = router.parseUrl(router.url);
 
-  expect(destination.root.children['primary']?.segments.map((segment) => segment.path))
-    .toEqual(['login']);
+  expect(destination.root.children['primary']?.segments.map((segment) => segment.path)).toEqual([
+    'login',
+  ]);
   expect(destination.queryParams['returnUrl']).toBe('/customer/dashboard');
 });

@@ -152,7 +152,7 @@ For a collection, such as the dashboard quick actions (`getCollectionAvailabilit
 | still loading | disabled | Please wait while account eligibility is verified. |
 | failed to load | disabled | Account information is currently unavailable. |
 | none approved | disabled | You need an approved bank account to perform this operation. |
-| at least one approved | links to the transaction pages | none |
+| at least one approved | eligible for links to implemented transaction pages | the dashboard keeps unfinished destinations disabled |
 
 - **Functions:** `getActionAvailability(account, action)` returns `{ allowed, reason? }`. `getAccountActions(account)` returns every action for one account plus its `restriction` message. There are also `isApprovedAccount`, `canViewAccountDetails`, `canDeposit`, `canWithdraw`, `canTransfer`, `getEligibleAccounts` (a new array, e.g. the account choices on a transaction page) and `hasEligibleAccount`.
 - **Balance is not checked:** an approved account with $0.00 or "Balance unavailable" still allows actions. The transaction pages and the backend check amounts and funds.

@@ -38,6 +38,7 @@ describe('application routes', () => {
   it.each([
     '/customer/accounts/42',
     '/customer/invitations',
+    '/customer/applications',
     '/employee/customers',
     '/admin/transactions/transfer',
   ])('redirects signed-out visitors from %s to sign in', async (url) => {
@@ -109,8 +110,17 @@ describe('prepared dashboard routes in a test-only router', () => {
     ).toBe('Joint account invitations');
   });
 
+  it('opens application tracking inside the guarded dashboard layout', async () => {
+    signInForDashboardRoute('/customer/applications');
+    const harness = await RouterTestingHarness.create('/customer/applications');
+    TestBed.inject(HttpTestingController).expectOne('/api/accounts').flush([]);
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+    expect(harness.routeNativeElement?.querySelector('main app-application-status h1')?.textContent).toBe('Application status');
+    expect(harness.routeNativeElement?.textContent).toContain('No applications yet');
+  });
+
   it.each([
-    ['/customer/applications', 'Applications'],
     ['/customer/applications/individual', 'Individual application'],
     ['/customer/applications/joint', 'Joint application'],
     ['/customer/transactions', 'Transactions'],

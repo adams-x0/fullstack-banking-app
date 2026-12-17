@@ -1,0 +1,24 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+}
+dt {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+}
+@media (max-width: 767px) {
+  .card__body {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

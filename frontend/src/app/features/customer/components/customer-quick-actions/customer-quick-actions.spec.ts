@@ -26,6 +26,7 @@ function setup(summary: DashboardAccounts) {
       provideHttpClientTesting(),
       provideRouter([
         { path: 'customer/accounts', children: [] },
+        { path: 'customer/applications', children: [] },
         { path: 'customer/invitations', children: [] },
         { path: 'customer/transactions/deposit', children: [] },
       ]),
@@ -42,7 +43,7 @@ function setup(summary: DashboardAccounts) {
 }
 
 describe('CustomerQuickActions', () => {
-  it('navigates to accounts and invitations without sending transactions', async () => {
+  it('navigates to accounts, applications and invitations without sending transactions', async () => {
     const { fixture, root, labels, note } = setup(summarizeAccounts([]));
     expect(note()).toBe('You need an approved bank account to perform this operation.');
     expect(labels('button')).toEqual([
@@ -61,6 +62,9 @@ describe('CustomerQuickActions', () => {
     root.querySelector('a')!.click();
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/customer/accounts');
+    root.querySelector<HTMLAnchorElement>('a[href="/customer/applications"]')!.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/customer/applications');
     root.querySelector<HTMLAnchorElement>('a[href="/customer/invitations"]')!.click();
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/customer/invitations');
@@ -81,10 +85,25 @@ describe('CustomerQuickActions', () => {
     ]);
   });
 
-  it('offers deposit, withdraw and transfer links once one account is approved', async () => {
+  it('keeps unfinished financial destinations disabled even when eligible', () => {
+    const { root, fixture } = setup(summarizeAccounts([account()]));
+    expect(root.querySelectorAll('.actions a')).toHaveLength(0);
+    expect(root.querySelectorAll('[aria-describedby="transactions-unavailable"]')).toHaveLength(3);
+    expect(root.querySelector('#transactions-unavailable')?.textContent).toContain('not available');
+    fixture.componentRef.setInput('availableTransactions', ['DEPOSIT']);
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.actions a')).toHaveLength(1);
+    expect(root.querySelector('.actions a')?.getAttribute('href')).toBe(
+      '/customer/transactions/deposit',
+    );
+  });
+
+  it('offers implemented deposit, withdraw and transfer links once one account is approved', async () => {
     const { fixture, root, labels, note } = setup(
       summarizeAccounts([account({ id: '1001', status: 'PENDING' }), account({ id: '1002' })]),
     );
+    fixture.componentRef.setInput('availableTransactions', ['DEPOSIT', 'WITHDRAW', 'TRANSFER']);
+    fixture.detectChanges();
     const hrefs = Array.from(root.querySelectorAll('.actions a'), (a) => a.getAttribute('href'));
     expect(hrefs).toEqual([
       '/customer/transactions/deposit',
@@ -105,7 +124,9 @@ describe('CustomerQuickActions', () => {
   it.each(['PENDING', 'DENIED', 'CANCELLED', 'UNKNOWN'] as const)(
     'keeps money actions disabled when the only account is %s',
     (status) => {
-      const { root, note } = setup(summarizeAccounts([account({ status })]));
+      const { root, note, fixture } = setup(summarizeAccounts([account({ status })]));
+      fixture.componentRef.setInput('availableTransactions', ['DEPOSIT', 'WITHDRAW', 'TRANSFER']);
+      fixture.detectChanges();
       expect(root.querySelectorAll('.actions a')).toHaveLength(0);
       expect(note()).toBe('You need an approved bank account to perform this operation.');
     },

@@ -1,0 +1,97 @@
+<div class="container stack">
+  <header class="page-header mb-0">
+    <div>
+      <span class="eyebrow">Customer</span>
+      <h1>Application status</h1>
+    </div>
+    @if (customerId() && !request.error()) {
+      <button
+        type="button"
+        class="btn btn--secondary"
+        [disabled]="request.isLoading()"
+        (click)="request.reload()"
+      >
+        Refresh
+      </button>
+    }
+  </header>
+  @if (!customerId()) {
+    <p>A customer session is required to view applications.</p>
+  } @else {
+    <p class="text-muted mb-0">
+      Track individual and joint accounts, including joint accounts you joined by invitation.
+    </p>
+    @if (request.isLoading()) {
+      <app-loading-spinner label="Loading application statuses" />
+    } @else if (request.error()) {
+      <div class="surface cluster justify-between">
+        <span>Application statuses could not be loaded.</span>
+        <button type="button" class="btn btn--secondary" (click)="request.reload()">
+          Try again
+        </button>
+      </div>
+    } @else if (!applications().length) {
+      <app-empty-state
+        title="No applications yet"
+        description="Your account applications will appear here."
+      />
+    } @else {
+      <app-account-filters
+        [(filter)]="criteria"
+        [total]="applications().length"
+        [matching]="matches().length"
+      />
+      @for (account of matches(); track account.id) {
+        <article class="card">
+          <header class="card__header">
+            <h2 class="card__title">{{ account.type | titlecase }} account {{ account.id }}</h2>
+            <app-account-status-badge [status]="account.status" />
+          </header>
+          <div class="card__body cluster justify-between">
+            <dl>
+              <div>
+                <dt>Applied</dt>
+                <dd>{{ formatDate(account.appliedAt) }}</dd>
+              </div>
+              @if (account.reviewedAt) {
+                <div>
+                  <dt>Reviewed</dt>
+                  <dd>{{ formatDate(account.reviewedAt) }}</dd>
+                </div>
+              }
+              @if (account.type === 'JOINT') {
+                <div>
+                  <dt>Your role</dt>
+                  <dd>
+                    {{
+                      account.ownership.appliedByUserId === customerId()
+                        ? 'Applicant'
+                        : 'Joint owner'
+                    }}
+                  </dd>
+                </div>
+              }
+            </dl>
+            @if (canViewDetails(account)) {
+              <a
+                class="btn btn--secondary btn--sm"
+                [routerLink]="[routes.accounts, account.id]"
+                [attr.aria-label]="'View details for account ' + account.id"
+                >View details</a
+              >
+            }
+          </div>
+        </article>
+      } @empty {
+        <app-empty-state
+          title="No matching applications"
+          description="Change or reset the filters to see more accounts."
+        />
+      }
+    }
+    <div class="cluster">
+      <a [routerLink]="routes.dashboard">Back to dashboard</a>
+      <a [routerLink]="routes.invitations">View joint invitations</a>
+    </div>
+  }
+</div>
