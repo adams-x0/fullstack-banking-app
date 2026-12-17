@@ -21,21 +21,13 @@
 // each entry as you write it.
 import { Routes } from '@angular/router';
 
-// A shared helper for routes that aren't built yet. It is a function that
-// loads the placeholder view when called.
-//  - import('...') downloads that file on demand and returns a Promise
-//    (a value that arrives later).
-//  - .then((m) => m.RouteUnavailable) picks the component class out of the
-//    downloaded file. `m` is the file's exports.
-const unavailable = () =>
-  import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
+import { guestGuard } from '../../core/guards/auth-guard';
 
-// `export` lets app.routes.ts import this list.
 export const authRoutes: Routes = [
   {
     // The URL segment that selects this route.
     path: 'login',
-    // The browser tab title while this route is showing.
+    canActivate: [guestGuard],
     title: 'Login',
     // Angular loads this component when the user visits /login.
     // loadComponent takes a function that returns the component (lazily):
@@ -45,11 +37,9 @@ export const authRoutes: Routes = [
     //    file. `m` is the file's exports, so the class must be named exactly Login.
     loadComponent: () => import('./views/login/login').then((m) => m.Login),
   },
-  // Registration isn't built yet, so it shows the shared "unavailable" view.
-  // `loadComponent: unavailable` passes the helper function itself (no brackets),
-  // so Angular calls it only when /register is visited.
   {
     path: 'register',
+    canActivate: [guestGuard],
     title: 'Register',
     // Load the form when the visitor opens /register.
     loadComponent: () => import('./views/register/register').then((m) => m.Register),

@@ -34,17 +34,32 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 // firstValueFrom: turns a stream (Observable) into a Promise of its first value,
 // so it can be used with `await`.
-import { catchError, finalize, firstValueFrom, map, of, shareReplay, type Observable } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  firstValueFrom,
+  map,
+  of,
+  switchMap,
+  shareReplay,
+  type Observable,
+} from 'rxjs';
 import { APP_ROUTES } from '../constants/app-routes';
 // `import type` brings in a type only. Types exist while building the code.
-import type { SessionUser } from '../models/session-user.model';
-import { isUserRole, type UserRole } from '../models/user-role.model';
+import { isSessionUser, type SessionUser } from '../models/session-user.model';
+import { NotificationService } from './notification.service';
+import { loginDestination } from '../guards/return-url';
+import type { UserRole } from '../models/user-role.model';
 // Talks to the backend's sign-in endpoints.
 import { AuthService } from './auth.service';
 // Fetches and remembers the CSRF token.
 import { CsrfTokenService } from './csrf-token.service';
 // The error class the interceptor throws, used to recognize its errors.
 import { ApiError } from '../models/api-error.model';
+
+type SessionStatus = 'initializing' | 'authenticated' | 'unauthenticated' | 'verification-error';
+const expiredMessage = 'Your session expired. Please sign in again.';
+const verificationMessage = 'We could not verify your session. Refresh the page to try again.';
 
 // The three states of a sign-out attempt. A type like this allows only these
 // exact words, so a typo becomes a build error.
@@ -66,6 +81,9 @@ export class SessionService {
   private readonly auth = inject(AuthService);
   private restoring?: Observable<SessionUser | null>;
   private readonly csrf = inject(CsrfTokenService);
+  private readonly notifications = inject(NotificationService);
+  private readonly statusValue = signal<SessionStatus>('initializing');
+  readonly status = this.statusValue.asReadonly();
   private readonly router = inject(Router);
 
   // The writable state. Only this class can change these.
@@ -79,32 +97,35 @@ export class SessionService {
   readonly role = computed<UserRole | null>(() => this.currentUser()?.role ?? null);
   readonly isAuthenticated = computed(() => this.currentUser() !== null);
 
-  // Restore only when protected navigation needs a user. A constructor request
-  // would re-enter this service through the error interceptor, even on /login.
+  // All guards and the access-denied resolver share one check per page load.
   getUser(): Observable<SessionUser | null> {
-    const current = this.user();
-    if (current) return of(current);
+    if (this.status() !== 'initializing') return of(this.user());
     if (this.restoring) return this.restoring;
 
     const request: Observable<SessionUser | null> = this.auth.getCurrentUser().pipe(
+      switchMap((user) => {
+        if (this.restoring !== request) return of(this.user());
+        if (!isSessionUser(user)) throw new Error('Invalid session response');
+        // Only /me establishes identity. A token fetch failure must not replay a write.
+        return this.csrf.getToken().pipe(
+          map(() => user),
+          catchError(() => of(user)),
+        );
+      }),
       map((user) => {
-        // A newer login or logout supersedes this request.
-        if (this.restoring !== request) return this.user();
-        if (
-          !user ||
-          !isUserRole(user.role) ||
-          !Number.isSafeInteger(user.userId) ||
-          user.userId <= 0 ||
-          typeof user.username !== 'string' ||
-          !user.username.trim()
-        ) {
-          this.clear();
-          return null;
-        }
-        this.initUser({ userId: user.userId, username: user.username, role: user.role });
+        if (this.restoring === request && user) this.initUser(user);
         return this.user();
       }),
-      catchError(() => of(null)),
+      catchError((error: unknown) => {
+        if (this.restoring !== request) return of(this.user());
+        this.clear();
+        this.csrf.clear();
+        if (!(error instanceof ApiError && error.status === 401)) {
+          this.statusValue.set('verification-error');
+          this.notifications.showError(verificationMessage);
+        }
+        return of(null);
+      }),
       finalize(() => {
         if (this.restoring === request) this.restoring = undefined;
       }),
@@ -122,26 +143,38 @@ export class SessionService {
     return this.getUser().pipe(map((user) => user !== null));
   }
 
-  initUser(user: SessionUser) {
+  private initUser({ userId, username, role }: SessionUser) {
+    const user = { userId, username, role };
     this.setUser(user);
     try {
       sessionStorage.setItem('user', JSON.stringify(user));
     } catch {
-      // Storage may be disabled. The verified in-memory user still works.
+      // Storage may be disabled. The in-memory session is authoritative.
     }
   }
 
   loginHelper(user: SessionUser) {
-    this.clear();
     this.initUser(user);
+    this.logoutStateValue.set('idle');
+    this.logoutErrorValue.set(null);
+    const message = this.notifications.error();
+    if (message === expiredMessage || message === verificationMessage) this.notifications.clear();
   }
 
   handleSessionExpiration() {
+    if (!this.isAuthenticated()) return;
     this.clear();
+    this.csrf.clear();
+    this.logoutStateValue.set('idle');
+    this.logoutErrorValue.set(null);
+    this.notifications.showError(expiredMessage);
+    if (this.router.url.split(/[?#]/)[0] !== APP_ROUTES.login) {
+      void this.router.navigateByUrl(loginDestination(this.router, this.router.url), {
+        replaceUrl: true,
+      });
+    }
   }
 
-  // The layout can read these signals to hide protected content, disable
-  // repeated clicks, and show a message if logout cannot be confirmed.
   readonly logoutState = this.logoutStateValue.asReadonly();
   readonly logoutError = this.logoutErrorValue.asReadonly();
 
@@ -149,6 +182,7 @@ export class SessionService {
   setUser(user: SessionUser | null): void {
     this.restoring = undefined;
     this.currentUser.set(user);
+    this.statusValue.set(user ? 'authenticated' : 'unauthenticated');
   }
 
   // Forgets the user on this device. It does not tell the server anything.
@@ -168,6 +202,7 @@ export class SessionService {
     // One request at a time, even if two components call logout().
     // (A second caller returns right away, even though sign-out is still running.)
     if (this.logoutState() === 'pending') return;
+    const signingOut = this.user();
     // Start fresh: no old message, and mark the attempt as running.
     this.logoutErrorValue.set(null);
     this.logoutStateValue.set('pending');
@@ -178,6 +213,7 @@ export class SessionService {
       // `await` pauses here until the server answers.
       await firstValueFrom(this.auth.logout());
     } catch (error: unknown) {
+      if (this.user() !== signingOut) return;
       // Is this the harmless case: the server says the session had already
       // expired? `&&` means "and": all three things must be true.
       // `instanceof ApiError` confirms the error is one of ours before we read it.
@@ -201,6 +237,7 @@ export class SessionService {
       // response skips that success handler, so clear the stale token here.
       this.csrf.clear();
     }
+    if (this.user() !== signingOut) return;
     // Reached after a confirmed sign-out OR an already-expired session.
     // Forget the user on this device.
     this.clear();

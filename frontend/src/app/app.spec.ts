@@ -1,3 +1,4 @@
+import { SessionService } from './core/services/session.service';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
@@ -25,6 +26,7 @@ describe('App', () => {
     const root: HTMLElement = fixture.nativeElement;
     fixture.detectChanges();
 
+    TestBed.inject(SessionService).clear();
     await router.navigateByUrl('/login');
     notifications.showError('A test error occurred.');
     await fixture.whenStable();

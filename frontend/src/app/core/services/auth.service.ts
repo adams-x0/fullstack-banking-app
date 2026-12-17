@@ -14,7 +14,7 @@
  * makes any saved CSRF token useless. So this service calls csrf.clear() at
  * those moments, so the next write request fetches a fresh token.
  *
- * Three requests set HANDLE_ERROR_INLINE (login, getCurrentUser and register).
+ * All authentication requests set HANDLE_ERROR_INLINE.
  * That tells errorInterceptor NOT to show the shared banner for them, because
  * the caller deals with their errors itself. IMPORTANT: it suppresses the banner
  * for EVERY error from that request, not just the expected one, so whoever calls
@@ -37,8 +37,6 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, of, switchMap, tap } from 'rxjs';
 // The flag that tells the error interceptor to skip the shared banner.
 import { HANDLE_ERROR_INLINE } from '../interceptors/error.interceptor';
-// The error class the interceptor throws, used to recognise its errors.
-import { ApiError } from '../models/api-error.model';
 // The service that fetches and remembers the CSRF token.
 import { CsrfTokenService } from './csrf-token.service';
 
@@ -60,6 +58,13 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   email: string;
+}
+
+export interface RegisterResponse extends AuthUser {
+  firstName: string;
+  lastName: string;
+  email: string;
+  createdAt: string;
 }
 
 // One shared copy for the whole app.
@@ -107,28 +112,16 @@ export class AuthService {
         // That is normal, so skip the banner for it.
         const context = new HttpContext().set(HANDLE_ERROR_INLINE, true);
 
-        return this.http.get<AuthUser>('/api/auth/me', { context }).pipe(
-            // `tap` with an `error` handler looks at a failure without hiding it:
-            // the caller still receives the same error afterwards.
-            tap({
-                error: (error: unknown) => {
-                    // The error interceptor gives us the backend's authentication code.
-                    // A missing or expired session makes its cached token stale.
-                    // `instanceof ApiError` confirms the error is one of ours before
-                    // we read its `code`.
-                    if (error instanceof ApiError && error.code === 'AUTHENTICATION_REQUIRED') {
-                        this.csrf.clear();
-                    }
-                },
-            }),
-        );
+        return this.http.get<AuthUser>('/api/auth/me', { context });
     }
 
     // Signs the user out. The POST needs a CSRF token, which csrfInterceptor adds.
     logout() {
       // Logout uses the current token. Clear the cache after Spring ends the session.
       // `null` is the request body: there is nothing to send.
-      return this.http.post<void>('/api/auth/logout', null).pipe(
+      return this.http.post<void>('/api/auth/logout', null, {
+        context: new HttpContext().set(HANDLE_ERROR_INLINE, true),
+      }).pipe(
         // Runs only if logout succeeded.
         tap(() => this.csrf.clear()),
       );
@@ -142,8 +135,6 @@ export class AuthService {
 
     // A relative URL goes through the Angular development proxy.
     // Spring Security and the existing CSRF interceptor exempt registration.
-    // `unknown` because this code doesn't read the response body. Change it to
-    // a real type if the page needs data from the response.
-    return this.http.post<unknown>('/api/auth/register', request, { context });
+    return this.http.post<RegisterResponse>('/api/auth/register', request, { context });
   }
 }

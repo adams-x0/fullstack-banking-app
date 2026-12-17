@@ -12,7 +12,7 @@ SessionService.role()  ──►  getNavigationForRole(role)  ──►  <app-si
                                                                   + features/*/*.routes.ts
 ```
 
-> **Status:** the dashboard routes (`layouts/dashboard-layout/dashboard-layout.routes.ts`) are not mounted in `app.routes.ts` yet. They will be mounted together with the session and per-role route guards. Until then the sidebar is covered by unit tests, and `/customer/...`, `/employee/...` and `/admin/...` show "Page not found".
+The dashboard branches are mounted under authentication and role guards. See [routing](routing.md) for the available views.
 
 | File | Purpose |
 | --- | --- |
@@ -73,11 +73,7 @@ These lists follow the backend permissions in `backend/README.md`: employees app
 
 ## Session and logout
 
-`SessionService` holds the signed-in user, and the sidebar follows `session.role()`. Until a user is set, the sidebar shows no links and no Log out button. The login and guards work should:
-
-1. After `AuthService.login()` succeeds, check the role with `isUserRole()` and call `session.setUser(user)`.
-2. On start-up, restore the session with `AuthService.getCurrentUser()` and `setUser`.
-3. Add the per-role route guards, then mount `dashboardLayoutRoutes` in `app.routes.ts`.
+`SessionService` holds the signed-in user, and the sidebar follows `session.role()`. Until a user is set, the sidebar shows no links and no Log out button. Login uses `session.loginHelper()` after validating the server response. Guards share `session.getUser()` on refresh.
 
 **Log out** opens a confirmation dialog. Confirming sends a CSRF-protected
 logout request through `AuthService`. While the request is pending, the

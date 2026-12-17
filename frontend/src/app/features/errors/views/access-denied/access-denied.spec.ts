@@ -86,6 +86,7 @@ describe('AccessDenied', () => {
     // expect(actual).matcher(expected) is a check. If any check is false, the
     // test fails. `?.` safely reads a value that might not exist, and `.trim()`
     // removes spaces around the text.
+    expect(root.textContent).not.toContain('>');
     expect(root.querySelector('.error-code')?.textContent?.trim()).toBe('403');
     expect(root.querySelector('h1')?.textContent?.trim()).toBe('Access Denied');
     // The shared message component draws its text inside an element with role="alert".
@@ -167,22 +168,22 @@ describe('AccessDenied', () => {
   });
 
   it('shows the session service message when backend logout is unconfirmed', async () => {
-  isAuthenticated.set(true);
-  role.set('UNKNOWN_ROLE');
+    isAuthenticated.set(true);
+    role.set('UNKNOWN_ROLE');
 
-  // The real service reports this failure through its signal and resolves
-  // the logout call. The page should display the message in that case.
-  logout.mockImplementationOnce(async () => {
-    logoutError.set('We couldn’t confirm that your session ended.');
+    // The real service reports this failure through its signal and resolves
+    // the logout call. The page should display the message in that case.
+    logout.mockImplementationOnce(async () => {
+      logoutError.set('We couldn’t confirm that your session ended.');
+    });
+
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('button')!.click();
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(root.textContent).toContain('We couldn’t confirm that your session ended.');
   });
-
-  fixture.detectChanges();
-  root.querySelector<HTMLButtonElement>('button')!.click();
-
-  await fixture.whenStable();
-  fixture.detectChanges();
-
-  expect(logout).toHaveBeenCalledTimes(1);
-  expect(root.textContent).toContain('We couldn’t confirm that your session ended.');
-});
 });

@@ -34,6 +34,7 @@ import { ApiError } from '../../../../core/models/api-error.model';
 import {
   AuthService,
   type RegisterRequest,
+  type RegisterResponse,
 } from '../../../../core/services/auth.service';
 import { Register } from './register';
 
@@ -57,6 +58,16 @@ describe('Register', () => {
     lastName: 'Customer',
     email: 'customer@example.com',
     password: 'Example123',
+  };
+
+  const registered: RegisterResponse = {
+    userId: 7,
+    username: validRequest.username,
+    firstName: validRequest.firstName,
+    lastName: validRequest.lastName,
+    email: validRequest.email,
+    role: 'CUSTOMER',
+    createdAt: '2026-01-01T00:00:00',
   };
 
   // `beforeEach` runs before EVERY test, so each test starts from a clean setup.
@@ -122,7 +133,7 @@ describe('Register', () => {
 
   it('sends valid fields and offers a sign-in link after registration', () => {
     // The fake server accepts the registration.
-    register.mockReturnValue(of(null));
+    register.mockReturnValue(of(registered));
 
     fillValidForm();
     submitForm();
@@ -138,7 +149,7 @@ describe('Register', () => {
 
   it('prevents a second submission while the first request is pending', () => {
     // A Subject never answers until the test says so, so the request stays pending.
-    const response = new Subject<unknown>();
+    const response = new Subject<RegisterResponse>();
     register.mockReturnValue(response);
 
     fillValidForm();
@@ -151,7 +162,7 @@ describe('Register', () => {
     expect(register).toHaveBeenCalledTimes(1);
 
     // Now let the fake server answer: send a value, then finish.
-    response.next(null);
+    response.next(registered);
     response.complete();
     fixture.detectChanges();
 

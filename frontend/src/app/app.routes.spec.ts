@@ -1,3 +1,9 @@
+import { vi } from 'vitest';
+import { CsrfTokenService } from './core/services/csrf-token.service';
+import { NotificationService } from './core/services/notification.service';
+import { of, throwError } from 'rxjs';
+import { AuthService } from './core/services/auth.service';
+import { ApiError } from './core/models/api-error.model';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,7 +16,17 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 describe('application routes', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        {
+          provide: AuthService,
+          useValue: {
+            getCurrentUser: () => throwError(() => new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in')),
+          },
+        },
+      ],
+    });
   });
 
   it('redirects the root to login and renders auth destinations within Public Layout', async () => {
@@ -150,5 +166,75 @@ describe('prepared dashboard routes in a test-only router', () => {
       leaf = leaf.firstChild;
     }
     expect(leaf.paramMap.get('id')).toBe(id ?? null);
+  });
+});
+
+describe('session restoration with production routes', () => {
+  const getCurrentUser = vi.fn<AuthService['getCurrentUser']>();
+  const getToken = vi.fn(() => of({ headerName: 'X-CSRF-TOKEN', token: 'test' }));
+
+  beforeEach(() => {
+    getCurrentUser.mockReset();
+    getToken.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { getCurrentUser } },
+        { provide: CsrfTokenService, useValue: { getToken, clear: vi.fn() } },
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.inject(SessionService).clear());
+
+  for (const role of ['CUSTOMER', 'EMPLOYEE', 'ADMIN']) {
+    const home = '/' + role.toLowerCase() + '/dashboard';
+    it.each(['/', '/login', '/register'])('redirects ' + role + ' from %s once', async (url) => {
+      getCurrentUser.mockReturnValue(of({ userId: 7, username: 'sam', role }));
+      await RouterTestingHarness.create(url);
+      expect(TestBed.inject(Router).url).toBe(home);
+      expect(getCurrentUser).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledTimes(1);
+    });
+
+    it(
+      'restores ' + role + ' on Access Denied and preserves the session after a wrong-area visit',
+      async () => {
+        getCurrentUser.mockReturnValue(of({ userId: 7, username: 'sam', role }));
+        const harness = await RouterTestingHarness.create('/access-denied');
+        expect(harness.routeNativeElement?.querySelector('a')?.getAttribute('href')).toBe(home);
+        await harness.navigateByUrl(home);
+        await harness.navigateByUrl(
+          role === 'ADMIN' ? '/customer/invitations' : '/admin/dashboard',
+        );
+        expect(TestBed.inject(Router).url).toBe('/access-denied');
+        expect(TestBed.inject(SessionService).role()).toBe(role);
+        expect(getCurrentUser).toHaveBeenCalledTimes(1);
+      },
+    );
+  }
+
+  it('preserves the protected path, query and fragment on refresh', async () => {
+    getCurrentUser.mockReturnValue(of({ userId: 7, username: 'sam', role: 'CUSTOMER' }));
+    const url = '/customer/applications?status=PENDING#list';
+    await RouterTestingHarness.create(url);
+    expect(TestBed.inject(Router).url).toBe(url);
+    expect(getCurrentUser).toHaveBeenCalledTimes(1);
+    TestBed.inject(HttpTestingController).expectOne('/api/accounts').flush([]);
+  });
+
+  it('blocks banking content on failed verification without a login loop', async () => {
+    getCurrentUser.mockReturnValue(
+      throwError(() => new ApiError(503, 'UNKNOWN_ERROR', 'Unavailable')),
+    );
+    const harness = await RouterTestingHarness.create('/customer/accounts');
+    const router = TestBed.inject(Router);
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe('/customer/accounts');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Sign in');
+    expect(TestBed.inject(NotificationService).error()).toContain('verify');
+    expect(getCurrentUser).toHaveBeenCalledTimes(1);
+    TestBed.inject(HttpTestingController).expectNone('/api/accounts');
   });
 });

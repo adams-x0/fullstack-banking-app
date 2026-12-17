@@ -6,8 +6,8 @@ Angular uses path-based routes. The root hosts the global dismissible notificati
 
 | Path | Destination |
 | --- | --- |
-| `/` | Full-match redirect to `/login`. |
-| `/login`, `/register` | Sign-in and registration forms in Public Layout. |
+| `/` | Full-match redirect through `/login` and its guest guard. |
+| `/login`, `/register` | Public forms for signed-out visitors. Authenticated users go to their role dashboard. |
 | `/access-denied` | Access Denied with role-aware recovery links. |
 | `/not-found` | Not Found with a link to the sign-in route. |
 | Any unmatched URL | The last route, `**`, renders Not Found at the original URL. |
@@ -57,7 +57,7 @@ Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is i
 
 ## Browser verification
 
-From `frontend/`, run `npm.cmd start` and open the dev server URL. Visit `/` and verify it redirects to `/login`. Open or refresh `/login`, `/register`, `/access-denied`, `/not-found`, and `/missing/example?source=test`. Check that only the auth paths use Public Layout and that the unknown URL stays in the address bar. Follow the Not Found sign-in link and use Back and Forward. At 320px, tab to the skip link and verify it becomes visible and moves focus into the main landmark. Open `/customer/applications` while signed out and verify the login redirect. After customer sign-in, check the tracker and its pending filter. The unit suite verifies that the root notification persists across route changes and can be dismissed.
+From `frontend/`, run `npm.cmd start` and open the dev server URL. While signed out, visit `/` and verify it redirects to `/login`. Open or refresh `/login`, `/register`, `/access-denied`, `/not-found`, and `/missing/example?source=test`. Check that only the auth paths use Public Layout and that the unknown URL stays in the address bar. Follow the Not Found sign-in link and use Back and Forward. At 320px, tab to the skip link and verify it becomes visible and moves focus into the main landmark. Open `/customer/applications` while signed out and verify the login redirect. After customer sign-in, check the tracker and its pending filter. The unit suite verifies that the root notification persists across route changes and can be dismissed.
 
 For deployment, configure the hosting server to serve Angular's `index.html` for frontend paths while forwarding `/api/**` to Spring Boot and continuing to serve static assets. The development server's refresh behavior does not validate production hosting.
 
@@ -65,13 +65,23 @@ For deployment, configure the hosting server to serve Angular's `index.html` for
 `/access-denied` displays a 403 permission message. The role guard can send
 an authenticated user here when their role does not permit a protected route.
 
-The page reads the current session state. It uses `ROLE_HOME` for the
+The route resolves the session before rendering, including after a reload. It uses `ROLE_HOME` for the
 **Return to Dashboard** link and `/login` for signed-out users. If an
 authenticated user has a missing or unsupported role, the page offers a
 **Log Out** action through `SessionService`. Rendering the page alone
 preserves the session.
 
-Keep API failures in context. A 401 follows the authentication flow.
-A CSRF failure or an operation-specific 403 stays with the relevant
-request or feature. An HTTP 403 alone does not trigger a redirect to
-`/access-denied`.
+Spring returns the same 403 code (`ACCESS_DENIED`) for permission and CSRF failures. The interceptor passes the error to the operation and uses neutral feedback unless the feature handles it inline. It preserves the session and never guesses the cause, navigates away or retries the write. A distinct server code would be needed for more specific guidance.
+
+## Session verification
+
+On the first visit to an authentication, protected or Access Denied route, `SessionService.getUser()` shares one `GET /api/auth/me` while initializing. The tab's stored profile cannot grant access. Spring manages the session cookie.
+
+- A valid identity establishes the authenticated state after CSRF prefetch. If prefetch fails, the next user-initiated write must obtain a token before sending.
+- A 401 during initialization establishes the unauthenticated state without a warning. Failed login credentials stay on the form.
+- A network failure, server error or malformed identity produces `verification-error`. Banking content stays hidden. Refresh to verify again.
+- A protected 401 for the active identity clears identity and CSRF state immediately. The user sees one expiration warning and a login redirect. Late failures from an earlier identity cannot sign out a new one.
+
+Child guards require each area's own role. For a shared route, pair `authGuard` with `roleGuard` and set `data.roles` to a known role or a nonempty list such as `['EMPLOYEE', 'ADMIN']`. Missing or invalid permissions deny access. Spring Security remains responsible for endpoint authorization.
+
+Login rechecks the requested internal path against the verified role. Supported query parameters and fragments survive. External URLs, unsupported paths, extra outlets and matrix parameters fall back to the role dashboard. A registered placeholder still renders Route Unavailable.

@@ -18,7 +18,6 @@
  * Signals that hold what the template needs to draw:
  *   submitting       - true while the request runs (disable the button).
  *   errorMessage     - the safe text to show, or '' for none.
- *   signedInUsername - no longer set (see its comment below).
  */
 
 // Component  : the decorator that turns a class into an Angular component.
@@ -44,29 +43,11 @@ import { SessionService } from '../../../../core/services/session.service';
 // The shared message component, which this template can use.
 import { ErrorMessage } from '../../../../shared/components/error-message/error-message';
 
-import { ActivatedRoute, PRIMARY_OUTLET, Router, type UrlTree } from '@angular/router';
-import { APP_ROUTES, ROLE_HOME } from '../../../../core/constants/app-routes';
-import type { UserRole } from '../../../../core/models/user-role.model';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ROLE_HOME } from '../../../../core/constants/app-routes';
+import { safeReturnUrl } from '../../../../core/guards/return-url';
+import { isSessionUser } from '../../../../core/models/session-user.model';
 
-
-
-const RETURN_PATHS: Readonly<Record<UserRole, ReadonlySet<string>>> = {
-    CUSTOMER: new Set([
-        ...Object.values(APP_ROUTES.customer),
-        `${APP_ROUTES.customer.applications}/individual`,
-        `${APP_ROUTES.customer.applications}/joint`,
-    ]),
-    EMPLOYEE: new Set(Object.values(APP_ROUTES.employee)),
-    ADMIN: new Set(Object.values(APP_ROUTES.admin)),
-};
-
-const DETAIL_PATHS: Readonly<Record<UserRole, RegExp>> = {
-    CUSTOMER: /^\/customer\/accounts\/[1-9]\d*$/,
-    EMPLOYEE: /^\/employee\/customers\/[1-9]\d*$/,
-    ADMIN: /^\/admin\/accounts\/[1-9]\d*$/,
-};
-
-// `@Component({...})` tells Angular how this component works.
 @Component({
     // The custom HTML tag for this component: <app-login />.
     selector: 'app-login',
@@ -146,28 +127,19 @@ export class Login {
             .subscribe({
                 // Runs when the login succeeds. `user` is what the server returned.
                 next: (user) => {
-                    // Pull out the role field.
-                    const { role } = user;
-
-                    // The API returns a string. Check it before storing it in the
-                    // session, which only accepts the application's known roles.
-                    // `&&` means "and": this is true only for a role that is none
-                    // of the three known ones.
-                    if (role !== 'CUSTOMER' && role !== 'EMPLOYEE' && role !== 'ADMIN') {
+                    if (!isSessionUser(user)) {
                         this.errorMessage.set('Your account role could not be recognized.');
                         return;
                     }
 
-                    // `{ ...user, role }` copies every field of `user` into a new
-                    // object, then sets `role` to the checked value. After the check
-                    // above, TypeScript knows it is one of the three known roles.
-                    this.session.loginHelper({ ...user, role });
+                    this.session.loginHelper(user);
 
                     // Don't keep the password in the form after signing in.
                     this.form.controls.password.reset();
 
                     // Prefer a known destination for this role. Use the role's home otherwise.
-                    const destination = this.getPostLoginDestination(role);
+                    const requested = this.route.snapshot.queryParamMap.get('returnUrl');
+                    const destination = safeReturnUrl(this.router, requested, user.role) ?? ROLE_HOME[user.role];
                     void this.router.navigateByUrl(destination, { replaceUrl: true });
                 },
                 // Runs when the login fails. `unknown` means we must check what it
@@ -182,49 +154,4 @@ export class Login {
                 },
             });
     }
-
-    private getPostLoginDestination(role: UserRole): string | UrlTree {
-        const fallback = ROLE_HOME[role];
-        const requestedUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-
-        // A query parameter can be supplied by anyone. Only consider paths that
-        // start with a single slash. This excludes absolute and protocol-relative URLs.
-        if (!requestedUrl?.startsWith('/') || requestedUrl.startsWith('//')) {
-            return fallback;
-        }
-
-        // Reject backslashes and control characters before parsing the URL.
-        if (/[\\\u0000-\u001f\u007f]/.test(requestedUrl)) {
-            return fallback;
-        }
-
-        const tree = this.router.parseUrl(requestedUrl);
-        const primary = tree.root.children[PRIMARY_OUTLET];
-
-        // Our dashboard paths use one primary outlet. Reject auxiliary outlets,
-        // nested outlet syntax, and matrix parameters in a supplied destination.
-        if (!primary || Object.keys(tree.root.children).length !== 1 || primary.hasChildren()) {
-            return fallback;
-        }
-
-        // Check decoded path segments so encoded separators and dot segments
-        // cannot change how the allowlist interprets the path.
-        const hasUnsupportedSegment = primary.segments.some(
-            ({ path, parameters }) =>
-                path === '.' ||
-                path === '..' ||
-                /[/\\\u0000-\u001f\u007f]/.test(path) ||
-                Object.keys(parameters).length > 0,
-        );
-
-        if (hasUnsupportedSegment) return fallback;
-
-        const path = '/' + primary.segments.map((segment) => segment.path).join('/');
-        const isKnownForRole = RETURN_PATHS[role].has(path) || DETAIL_PATHS[role].test(path);
-
-        // Return the validated UrlTree to retain its query string and fragment.
-        // The normal route guards still run when Angular navigates.
-        return isKnownForRole ? tree : fallback;
-    }
-
 }

@@ -105,8 +105,9 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
     // is called here at the top and not later inside a callback.
     const notifications = inject(NotificationService);
 
-    const sessionServ = inject(SessionService); //TODO: sessionService needs authService which uses Error interceptor for one function, resulting in runtime error
-    //const sessionServFunc = inject(SessionService).handleSessionExpiration;
+    const session = inject(SessionService);
+    const startedAs = session.user();
+    const path = request.url.split(/[?#]/)[0];
 
     // `next(request)` sends the request and returns a stream of the result.
     // `.pipe(...)` attaches steps to that stream.
@@ -171,22 +172,15 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
 
             // Show the banner unless this request asked to handle its own error.
             // `!` means "not": this runs when the inline flag is false.
-            if (!request.context.get(HANDLE_ERROR_INLINE)) {
+            // Compare identities by reference so late failures cannot end a newer login.
+            const expired = failure.status === 401 && startedAs && code !== 'INVALID_CREDENTIALS'
+                && !['/api/auth/login', '/api/auth/register', '/api/auth/logout'].includes(path);
+            if (expired) {
+                if (startedAs === session.user()) session.handleSessionExpiration();
+            } else if (!request.context.get(HANDLE_ERROR_INLINE) && startedAs === session.user()) {
                 notifications.showError(error.message);
             }
 
-            //alex: if session expired, kill session
-            if (failure.status == 401) {
-                //console.log("my error reached"); //debug
-                //inject(SessionService).handleSessionExpiration();
-                sessionServ.handleSessionExpiration();
-                //sessionServFunc();
-            }
-
-            // The calling feature still receives the error and can react to its code.
-            // There is no retry here, including for financial requests.
-            // `throwError(() => error)` makes the stream fail with our ApiError,
-            // so the caller's own error handling still runs.
             return throwError(() => error);
 
         }),

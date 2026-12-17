@@ -56,7 +56,7 @@ Use the route paths and guard contracts agreed by the team. Register feature vie
 </app-dashboard-layout>
 ```
 
-Authentication owners supply the real session (`SessionService.setUser()`), guards, and the sign-in page. Route protection applies at integration time. See [navigation.md](navigation.md).
+The dashboard branches use authentication and role guards. The layout hides protected content during logout or when the session is cleared. See [navigation.md](navigation.md).
 
 ## Styling
 

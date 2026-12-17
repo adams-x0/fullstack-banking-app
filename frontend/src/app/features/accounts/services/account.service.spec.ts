@@ -34,7 +34,7 @@ describe('AccountService', () => {
         // The real error interceptor, so errors arrive exactly as in the app.
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([{ path: 'login', children: [] }]),
       ],
     });
     service = TestBed.inject(AccountService);

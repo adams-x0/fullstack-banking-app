@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { APP_ROUTES } from '../constants/app-routes';
 import { ApiError } from '../models/api-error.model';
@@ -17,7 +17,10 @@ describe('SessionService', () => {
     logout: vi.fn<AuthService['logout']>(),
     getCurrentUser: vi.fn<AuthService['getCurrentUser']>(),
   };
-  const csrf = { clear: vi.fn<CsrfTokenService['clear']>() };
+  const csrf = {
+    getToken: vi.fn(() => of({ token: 'test', headerName: 'X-CSRF-TOKEN' })),
+    clear: vi.fn<CsrfTokenService['clear']>(),
+  };
 
   const customer: SessionUser = {
     userId: 7,
@@ -29,6 +32,7 @@ describe('SessionService', () => {
     auth.logout.mockReset();
     auth.getCurrentUser.mockReset();
     csrf.clear.mockReset();
+    csrf.getToken.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
@@ -88,6 +92,76 @@ describe('SessionService', () => {
     expect(session.user()).toEqual(customer);
   });
 
+  it('waits for a single CSRF initialization before releasing both guards', async () => {
+    const token = new Subject<{ token: string; headerName: string }>();
+    csrf.getToken.mockReturnValueOnce(token);
+    auth.getCurrentUser.mockReturnValue(of(customer));
+    const user = firstValueFrom(session.getUser());
+    const role = firstValueFrom(session.getRole());
+    expect(session.status()).toBe('initializing');
+    expect(session.isAuthenticated()).toBe(false);
+    expect(csrf.getToken).toHaveBeenCalledTimes(1);
+    token.next({ headerName: 'X-CSRF-TOKEN', token: 'token' });
+    expect(await user).toEqual(customer);
+    expect(await role).toBe('CUSTOMER');
+    expect(session.status()).toBe('authenticated');
+  });
+
+  it('keeps verified identity if token prefetch fails', async () => {
+    csrf.getToken.mockReturnValueOnce(throwError(() => new Error('offline')));
+    auth.getCurrentUser.mockReturnValue(of(customer));
+    expect(await firstValueFrom(session.getUser())).toEqual(customer);
+  });
+
+  it.each([401, 0, 500, 503])(
+    'distinguishes a missing session from verification failure %s',
+    async (status) => {
+      sessionStorage.setItem('user', JSON.stringify(customer));
+      auth.getCurrentUser.mockReturnValue(
+        throwError(() => new ApiError(status, 'UNKNOWN_ERROR', 'error')),
+      );
+      expect(await firstValueFrom(session.getUser())).toBeNull();
+      expect(await firstValueFrom(session.getRole())).toBeNull();
+      expect(session.status()).toBe(status === 401 ? 'unauthenticated' : 'verification-error');
+      expect(sessionStorage.getItem('user')).toBeNull();
+      expect(csrf.clear).toHaveBeenCalledTimes(1);
+      expect(auth.getCurrentUser).toHaveBeenCalledTimes(1);
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { ...customer, role: 'OTHER' },
+    { ...customer, userId: 0 },
+    { ...customer, username: ' ' },
+  ])('rejects malformed identity %o', async (user) => {
+    auth.getCurrentUser.mockReturnValue(of(user));
+    expect(await firstValueFrom(session.getUser())).toBeNull();
+    expect(session.status()).toBe('verification-error');
+    expect(csrf.getToken).not.toHaveBeenCalled();
+  });
+
+  it('ignores an older verification failure after login', async () => {
+    const response = new Subject<SessionUser>();
+    auth.getCurrentUser.mockReturnValue(response);
+    const result = firstValueFrom(session.getUser());
+    session.loginHelper(customer);
+    response.error(new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in'));
+    expect(await result).toEqual(customer);
+    expect(csrf.clear).not.toHaveBeenCalled();
+  });
+
+  it('does not restore a cleared session after delayed token initialization', async () => {
+    const token = new Subject<{ token: string; headerName: string }>();
+    csrf.getToken.mockReturnValueOnce(token);
+    auth.getCurrentUser.mockReturnValue(of(customer));
+    const result = firstValueFrom(session.getUser());
+    session.clear();
+    token.next({ headerName: 'X-CSRF-TOKEN', token: 'token' });
+    expect(await result).toBeNull();
+    expect(session.status()).toBe('unauthenticated');
+  });
+
   it('starts signed out', () => {
     expect(session.user()).toBeNull();
     expect(session.role()).toBeNull();
@@ -142,9 +216,7 @@ describe('SessionService', () => {
     { status: 500, code: 'UNKNOWN_ERROR' },
     { status: 503, code: 'UNKNOWN_ERROR' },
   ])('marks logout unconfirmed after a failure with status $status', async ({ status, code }) => {
-    auth.logout.mockReturnValue(
-      throwError(() => new ApiError(status, code, 'Request failed.')),
-    );
+    auth.logout.mockReturnValue(throwError(() => new ApiError(status, code, 'Request failed.')));
     session.setUser(customer);
 
     await session.logout();
@@ -156,6 +228,20 @@ describe('SessionService', () => {
     expect(session.user()).toEqual(customer);
     expect(csrf.clear).not.toHaveBeenCalled();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('honors a confirmed expiry even if a pending logout later fails', async () => {
+    const response = new Subject<void>();
+    auth.logout.mockReturnValue(response);
+    session.loginHelper(customer);
+    const logout = session.logout();
+    session.handleSessionExpiration();
+    response.error(new ApiError(503, 'UNKNOWN_ERROR', 'Unavailable'));
+    await logout;
+    expect(session.status()).toBe('unauthenticated');
+    expect(session.logoutState()).toBe('idle');
+    expect(session.logoutError()).toBeNull();
+    expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
   it('sends only one request while logout is pending', async () => {
