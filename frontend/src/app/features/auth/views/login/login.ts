@@ -42,6 +42,7 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { SessionService } from '../../../../core/services/session.service';
 // The shared message component, which this template can use.
 import { ErrorMessage } from '../../../../shared/components/error-message/error-message';
+import type { SessionUser } from '../../../../core/models/session-user.model';
 
 // `@Component({...})` tells Angular how this component works.
 @Component({
@@ -132,7 +133,10 @@ export class Login {
           // `{ ...user, role }` copies every field of `user` into a new
           // object, then sets `role` to the checked value. After the check
           // above, TypeScript knows it is one of the three known roles.
-          this.session.setUser({ ...user, role });
+          //console.log(user.userId); //debug
+          //this.session.setUser({ ...user, role }); //TODO: is this wrong?
+          this.session.loginHelper(user as SessionUser);
+          //console.log(this.session.user()); //debug
 
           // Don't keep the password in the form after signing in.
           this.form.controls.password.reset()

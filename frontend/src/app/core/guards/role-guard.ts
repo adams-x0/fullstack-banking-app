@@ -19,7 +19,7 @@ export const employeeGuard: CanActivateChildFn = (childRoute, state) => {
   return foobar() == 'EMPLOYEE'; //TODO: use enumerated type in user-role.model.ts?
   */
  
-  if (inject(SessionService).role() == 'EMPLOYEE') {
+  if (inject(SessionService).getRole() == 'EMPLOYEE') {
     return true;
   }
   const router = inject(Router);
@@ -31,7 +31,7 @@ export const customerGuard: CanActivateChildFn = (childRoute, state) => {
   const foobar = toSignal(inject(AuthService).getCurrentUserRole());
   return foobar() == 'CUSTOMER'; //TODO: use enumerated type in user-role.model.ts
   */
-  if (inject(SessionService).role() == 'CUSTOMER') {
+  if (inject(SessionService).getRole() == 'CUSTOMER') {
     return true;
   }
   const router = inject(Router);
@@ -43,9 +43,12 @@ export const adminGuard: CanActivateChildFn = (childRoute, state) => {
   const foobar = toSignal(inject(AuthService).getCurrentUserRole());
   return foobar() == 'ADMIN'; //TODO: use enumerated type in user-role.model.ts
   */
-  if (inject(SessionService).role() == 'ADMIN') {
+  //console.log("got here"); //debug
+  console.log(inject(SessionService).getUser());
+  if (inject(SessionService).getRole() == 'ADMIN') {
     return true;
   }
+  //console.log(inject(SessionService).role()); //debug
   const router = inject(Router);
   return router.createUrlTree(['/access-denied'], {queryParams: {returnUrl: state.url}})
 };
