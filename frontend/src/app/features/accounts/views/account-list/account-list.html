@@ -79,14 +79,16 @@
             }
 
             <div class="btn-group actions">
-              <a
-                class="btn btn--secondary btn--sm"
-                [routerLink]="[routes.accounts, item.account.id]"
-                [attr.aria-label]="'View details for account ' + item.account.id"
-              >
-                View Details
-              </a>
-              @if (item.canTransact) {
+              @if (item.actions.viewDetails) {
+                <a
+                  class="btn btn--secondary btn--sm"
+                  [routerLink]="[routes.accounts, item.account.id]"
+                  [attr.aria-label]="'View details for account ' + item.account.id"
+                >
+                  View Details
+                </a>
+              }
+              @if (item.actions.deposit) {
                 <a
                   class="btn btn--ghost btn--sm"
                   [routerLink]="routes.deposit"
@@ -95,6 +97,8 @@
                 >
                   Deposit
                 </a>
+              }
+              @if (item.actions.withdraw) {
                 <a
                   class="btn btn--ghost btn--sm"
                   [routerLink]="routes.withdraw"
@@ -103,6 +107,8 @@
                 >
                   Withdraw
                 </a>
+              }
+              @if (item.actions.transfer) {
                 <a
                   class="btn btn--ghost btn--sm"
                   [routerLink]="routes.transfer"
@@ -114,10 +120,8 @@
               }
             </div>
 
-            @if (!item.canTransact) {
-              <p class="text-sm text-muted unavailable-note">
-                Financial actions are available only for approved accounts.
-              </p>
+            @if (item.actions.restriction; as reason) {
+              <p class="text-sm text-muted unavailable-note">{{ reason }}</p>
             }
           </li>
         }

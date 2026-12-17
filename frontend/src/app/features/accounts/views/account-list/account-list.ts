@@ -9,9 +9,9 @@ import { ErrorMessage } from '../../../../shared/components/error-message/error-
 import { LoadingSpinner } from '../../../../shared/components/loading-spinner/loading-spinner';
 import { AccountFilters } from '../../components/account-filters/account-filters';
 import { DEFAULT_ACCOUNT_FILTER, type AccountFilter } from '../../models/account-filter.model';
-import { allowsBankingOperations } from '../../models/account-status.model';
 import { toAccountCardData, type Account } from '../../models/account.model';
 import { AccountService } from '../../services/account.service';
+import { getAccountActions } from '../../utils/account-eligibility.utils';
 import { filterAccounts } from '../../utils/account-filter.utils';
 
 /** loading = a request is running; loaded = the last request succeeded; error = it failed. */
@@ -43,12 +43,12 @@ export class AccountList {
    */
   protected readonly criteria = signal<AccountFilter>({ ...DEFAULT_ACCOUNT_FILTER });
 
-  /** The matching accounts to render, each with the data the shared account card needs. */
+  /** The matching accounts to render, with the card data and the actions each one allows. */
   protected readonly items = computed(() =>
     filterAccounts(this.accounts(), this.criteria()).map((account) => ({
       account,
       card: toAccountCardData(account),
-      canTransact: allowsBankingOperations(account.status),
+      actions: getAccountActions(account),
     })),
   );
 
