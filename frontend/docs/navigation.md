@@ -79,7 +79,14 @@ These lists follow the backend permissions in `backend/README.md`: employees app
 2. On start-up, restore the session with `AuthService.getCurrentUser()` and `setUser`.
 3. Add the per-role route guards, then mount `dashboardLayoutRoutes` in `app.routes.ts`.
 
-**Log out** calls `session.logout()`. It calls `AuthService.logout()` (`csrfInterceptor` adds the CSRF token, and the cached token is cleared), clears the user even if the request fails, and goes to `/login`.
+**Log out** opens a confirmation dialog. Confirming sends a CSRF-protected
+logout request through `AuthService`. While the request is pending, the
+dashboard displays a loading message and removes the protected view.
+
+Successful logout clears the local user and CSRF state and returns to
+`/login`. An explicitly expired session also clears local state. If logout
+cannot be confirmed, banking content stays hidden and the dashboard
+displays an error with a **Retry logout** action.
 
 ## Pages not built yet
 

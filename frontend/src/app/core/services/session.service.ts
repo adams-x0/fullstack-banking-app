@@ -1,14 +1,57 @@
+/*
+ * SUMMARY (read this first)
+ * -------------------------
+ * File: src/app/core/services/session.service.ts
+ *
+ * The app's memory of "who is signed in right now". Any part of the app can
+ * read it, and only this service changes it.
+ *
+ * It offers:
+ *   - user, role, isAuthenticated : read-only signals about the current user.
+ *   - setUser(user) / clear()     : set or forget the user. The login page calls
+ *                                   setUser after a successful sign-in.
+ *   - logout()                    : ends the session on the server, then forgets
+ *                                   the user and goes to the login page.
+ *   - logoutState / logoutError   : so the layout can disable repeat clicks and
+ *                                   show a message if sign-out isn't confirmed.
+ *
+ * logout() is careful about what it does when the server can't confirm sign-out:
+ *   - Server confirmed (success)        -> forget the user, go to login.
+ *   - Session had already expired (401) -> same: the user IS signed out.
+ *   - Anything else (network failure, a denied request) -> the outcome is
+ *     UNCERTAIN, so keep the user, set a message, and let them try again.
+ *
+ * The user is held in memory only. A page reload empties it, so something at
+ * start-up must call AuthService.getCurrentUser() and then setUser() to restore it.
+ */
+
+// computed   : a value worked out from other signals, updating by itself.
+// inject     : asks Angular for a service (note the lowercase i).
+// Injectable : marks a class as a service Angular can create and hand out.
+// signal     : a reactive value that updates anything reading it when it changes.
+
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom, pluck } from 'rxjs';
+// firstValueFrom: turns a stream (Observable) into a Promise of its first value,
+// so it can be used with `await`.
+import { firstValueFrom } from 'rxjs';
 import { APP_ROUTES } from '../constants/app-routes';
+// `import type` brings in a type only. Types exist while building the code.
 import type { SessionUser } from '../models/session-user.model';
 import type { UserRole } from '../models/user-role.model';
+// Talks to the backend's sign-in endpoints.
 import { AuthService } from './auth.service';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs';
-import { httpResource } from '@angular/common/http';
-import { Injector } from '@angular/core';
+// Fetches and remembers the CSRF token.
+import { CsrfTokenService } from './csrf-token.service';
+// The error class the interceptor throws, used to recognize its errors.
+import { ApiError } from '../models/api-error.model';
+
+// The three states of a sign-out attempt. A type like this allows only these
+// exact words, so a typo becomes a build error.
+//   idle        - nothing happening.
+//   pending     - the sign-out request is running.
+//   unconfirmed - it failed in a way that leaves the real outcome unknown.
+type LogoutState = 'idle' | 'pending' | 'unconfirmed';
 
 /**
  * Holds the signed-in user for the whole app.
@@ -18,17 +61,32 @@ import { Injector } from '@angular/core';
  * start-up with AuthService.getCurrentUser()), after checking the role with
  * `isUserRole()` from user-role.model.ts.
  */
+// One shared copy for the whole app.
 @Injectable({ providedIn: 'root' })
 export class SessionService {
+  // The services this one needs, supplied by Angular. `private` keeps them
+  // hidden from other code. `readonly` means the property can't be reassigned.
   //private readonly auth = inject(AuthService); //TODO: commenting this out is stopgap measure to prevent circular dependency runtime error
+  private readonly csrf = inject(CsrfTokenService)
   private readonly router = inject(Router);
 
+  // The writable state. Only this class can change these.
+  // The signed-in user, or null when nobody is signed in.
   private readonly currentUser = signal<SessionUser | null>(null);
+  private readonly logoutStateValue = signal<LogoutState>('idle')
+  // A message for the user if sign-out couldn't be confirmed, or null for none.
+  private readonly logoutErrorValue = signal<string | null>(null);
 
+    // Read-only views for everyone else. They can read these but not change them,
+  // so every change goes through the methods below.
   //TODO: clear sessionstorage when needed?
 
   readonly user = this.currentUser.asReadonly(); //surprisingly this isn't needed to compile, my substitute function did work
+  // The user's role, or null if nobody is signed in. `computed` recalculates
+  // by itself whenever the user changes. `?.` safely reads `role` when there is
+  // a user, and `?? null` supplies null otherwise.
   readonly role = computed<UserRole | null>(() => this.currentUser()?.role ?? null); //must be kept for compatibility it seems
+  // True when a user is stored. `!== null` means "is not null".
   readonly isAuthenticated = computed(() => this.currentUser() !== null); //must be kept for compatibility (for showing logout button or not)
 
   getRole() {
@@ -190,91 +248,74 @@ export class SessionService {
   }
     */
 
-  //TODO: is ngOnInit the right one to use?
-  //TODO: is object.assign the right way to do this?
-  //TODO: what is the right way to convert authuser to sessionuser?
-  //TODO: does subscribe stall until a value is returned or just resolve instantly?
-  //TODO: test if this triggrs on page refresh? (one thread suggests that it does: https://stackoverflow.com/questions/76869824/why-is-ngoninit-not-triggered-on-page-refresh-in-one-component-but-it-is-trig)
-  //TODO: it seems that typing in a new URL erases sessionservice data, and constructor runs when role guard calls but this doesn't, do I need to look into that?
-  /*
-  ngOnInit() {
-    console.log("init"); //debug
-    //let foobar = {} as SessionUser;
-    this.auth.getCurrentUser().subscribe({
-      next: (x) => {
-        //foobar = x as SessionUser; //TODO: does this work? //TODO: is this necessary?
-        //foobar.role = x.role as UserRole;
-        //foobar.userId = x.userId;
-        //foobar.username = x.username;
-        this.setUser(x as SessionUser);
-      }
-    });
-    //this.setUser(foobar);
-    /*
-    let foobar = {} as SessionUser;
-    this.currentUser.set(toSignal(this.auth.getCurrentUser()));
-    */
-    /*
-    let foobar = { } as SessionUser;
-    this.auth.getCurrentUser().subscribe({
-      next(x) {
-        foobar.role = x.role as UserRole;
-        foobar.userId = x.userId;
-        foobar.username = x.username;
-        this.currentUser = foobar;
-      }
-    })
-    */
-    /*
-    this.auth.getCurrentUser().subscribe({
-      next(x) {
-        this.setUser(
-          Object.assign(
-            x,
-            UserRole : x.role()
-          )
-        )
-      }
-    })
-    */
-    /*
-    let foobar : SessionUser;
-    this.auth.getCurrentUser
-    foo
-    this.setUser(
-      Object.assign( 
-        this.auth.getCurrentUser(), 
-        role : this.auth.getCurrentUser().role()
-      )
-    );
-  } */
-   /*
-  constructor() {
-    //this.firstLoadUser = this.auth.getCurrentUser() as Observable<SessionUser | null>; //TODO: null necessary here?
+  // The layout can read these signals to hide protected content, disable
+  // repeated clicks, and show a message if logout cannot be confirmed.
+  readonly logoutState = this.logoutStateValue.asReadonly();
+  readonly logoutError = this.logoutErrorValue.asReadonly();
 
-    /*
-    //this.pending.set(true);
-    //console.log("constructor");
-    //if sessionStorage
-    this.auth.getCurrentUser().subscribe({
-      next: (x) => {
-        this.setUser(x as SessionUser);
-        //this.firstLoadUserConcrete = x as SessionUser;
-        //this.pending.set(false);
-        console.log("constructor here"); //debug
-      }
-    });
-  } */
-   /*
-  checkAuthStatus2() : Observable<boolean> {
-    return this.firstLoadUser.pipe(
-      map((x) => x != null)
-    );
+  // Stores the signed-in user (or null). `: void` means it returns nothing.
+  setUser(user: SessionUser | null): void {
+    this.currentUser.set(user);
   }
-    */
-     /*
-  role() {
-    return this.getRole();
+
+  // Forgets the user on this device. It does not tell the server anything.
+  clear(): void {
+    this.setUser(null);
+  }
+
+  // Signs the user out. `async` lets the method wait with `await`, and it returns
+  // a Promise (a value that arrives later). `Promise<void>` means nothing is
+  // returned when it finishes.
+  async logout(): Promise<void> {
+    // One request at a time, even if two components call logout().
+    // (A second caller returns right away, even though sign-out is still running.)
+    if (this.logoutState() === 'pending') return;
+    // Start fresh: no old message, and mark the attempt as running.
+    this.logoutErrorValue.set(null);
+    this.logoutStateValue.set('pending');
+    // try / catch: run the risky part, and handle a failure if it happens.
+    try {
+      // The CSRF interceptor attaches the token. A successful HTTP 204 still
+      // emits a value through HttpClient, even though the response has no body.
+      // `await` pauses here until the server answers.
+      await firstValueFrom(this.auth.logout());
+    } catch (error: unknown) {
+      // Is this the harmless case: the server says the session had already
+      // expired? `&&` means "and": all three things must be true.
+      // `instanceof ApiError` confirms the error is one of ours before we read it.
+      const sessionAlreadyExpired =
+        error instanceof ApiError &&
+        error.status === 401 &&
+        error.code === 'AUTHENTICATION_REQUIRED';
+
+      if (!sessionAlreadyExpired) {
+        // A network failure or a denied request leaves the backend outcome
+        // uncertain. Keep the local identity and let the layout hide its data.
+        this.logoutErrorValue.set(
+          "We couldn’t confirm that your session ended. Please try logging out again.",
+        );
+        this.logoutStateValue.set('unconfirmed')
+        // Stop here: do not forget the user and do not navigate.
+        return;
+      }
+
+      // AuthService clears the CSRF cache on success. An expired-session
+      // response skips that success handler, so clear the stale token here.
+      this.csrf.clear();
+    }
+    // Reached after a confirmed sign-out OR an already-expired session.
+    // Forget the user on this device.
+    this.clear();
+    try {
+      // Replace the current dashboard entry. Route guards protect any older
+      // dashboard entries the user could reach with the Back button.
+      // `replaceUrl: true` swaps the current history entry instead of adding one.
+      await this.router.navigateByUrl(APP_ROUTES.login, { replaceUrl: true });
+    } finally {
+      // Keep the request marked pending until navigation finishes.
+      // `finally` runs whether navigation succeeded or threw an error.
+      this.logoutStateValue.set('idle')
+    }
   }
     */
 }

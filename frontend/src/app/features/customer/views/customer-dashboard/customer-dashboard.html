@@ -4,7 +4,11 @@
     <app-customer-profile-summary [customer]="user" />
     <app-customer-account-overview [summary]="summary()" (retry)="request.reload()" />
     <app-customer-quick-actions [summary]="summary()" />
-    <app-pending-applications-invitations [summary]="summary()" />
+    <app-pending-applications-invitations
+      [summary]="summary()"
+      [invitations]="invitations()"
+      (retryInvitations)="invitationRequest.reload()"
+    />
   } @else {
     <p>A customer session is required. <a [routerLink]="login">Sign in</a></p>
   }

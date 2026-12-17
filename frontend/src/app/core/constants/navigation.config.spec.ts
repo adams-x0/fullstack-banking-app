@@ -7,6 +7,7 @@ import { ICON_PATHS } from '../../shared/components/icon/icon-paths';
 import { USER_ROLES } from '../models/user-role.model';
 import { ROLE_HOME, ROLE_ROOT } from './app-routes';
 import { flattenNavigation, getNavigationForRole, NAVIGATION_CONFIG } from './navigation.config';
+import { SessionService } from '../services/session.service';
 
 const labels = (role: (typeof USER_ROLES)[number]) =>
   flattenNavigation(NAVIGATION_CONFIG[role]).map((item) => item.label);
@@ -88,6 +89,17 @@ describe('navigation links and the dashboard routes', () => {
   it('has a page for every sidebar link and every role home', async () => {
     const harness = await RouterTestingHarness.create();
     const location = TestBed.inject(Location);
+    const session = TestBed.inject(SessionService);
+
+    for (const role of USER_ROLES) {
+      // The dashboard requires a signed-in session before it renders the child
+      // route. Use the same role that owns the links we are about to verify.
+      session.setUser({
+        userId: 1,
+        username: 'navigation-test-user',
+        role,
+      });
+    }
     const urls = USER_ROLES.flatMap((role) => [
       ROLE_HOME[role],
       ...flattenNavigation(NAVIGATION_CONFIG[role]).map((item) => item.route),

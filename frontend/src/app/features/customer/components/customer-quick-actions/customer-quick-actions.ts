@@ -14,6 +14,7 @@ import type { DashboardAccounts } from '../../dashboard-accounts';
 export class CustomerQuickActions {
   readonly summary = input.required<DashboardAccounts>();
   protected readonly accountsUrl = APP_ROUTES.customer.accounts;
+  protected readonly invitationsUrl = APP_ROUTES.customer.invitations;
   // These destinations still resolve to RouteUnavailable.
   protected readonly unavailable = [
     { icon: 'deposit', label: 'Deposit', financial: true },
@@ -21,6 +22,5 @@ export class CustomerQuickActions {
     { icon: 'transfer', label: 'Transfer', financial: true },
     { icon: 'file-plus', label: 'Apply for an individual account' },
     { icon: 'users', label: 'Apply for a joint account' },
-    { icon: 'mail', label: 'View joint account invitations' },
   ];
 }

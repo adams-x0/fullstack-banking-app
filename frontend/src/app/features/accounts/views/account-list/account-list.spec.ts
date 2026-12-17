@@ -9,6 +9,7 @@ import { dashboardLayoutRoutes } from '../../../../layouts/dashboard-layout/dash
 import type { Account } from '../../models/account.model';
 import { AccountService } from '../../services/account.service';
 import { AccountList } from './account-list';
+import { SessionService } from '../../../../core/services/session.service';
 
 function account(changes: Partial<Account> = {}): Account {
   return {
@@ -224,6 +225,12 @@ describe('customer account routes', () => {
   });
 
   it('shows the account list at /customer/accounts', async () => {
+    // The dashboard renders its account list only for a signed-in user.
+    TestBed.inject(SessionService).setUser({
+      userId: 1,
+      username: 'test-customer',
+      role: 'CUSTOMER',
+    });
     const harness = await RouterTestingHarness.create('/customer/accounts');
     expect(harness.routeNativeElement?.querySelector('main app-account-list h1')?.textContent).toBe(
       'My Bank Accounts',
@@ -232,6 +239,11 @@ describe('customer account routes', () => {
   });
 
   it('keeps the administrator accounts page separate', async () => {
+    TestBed.inject(SessionService).setUser({
+      userId: 2,
+      username: 'test-admin',
+      role: 'ADMIN',
+    });
     const harness = await RouterTestingHarness.create('/admin/accounts');
     expect(harness.routeNativeElement?.querySelector('app-account-list')).toBeNull();
     TestBed.inject(HttpTestingController).expectNone('/api/accounts');

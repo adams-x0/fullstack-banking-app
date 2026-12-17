@@ -6,12 +6,15 @@ import { CustomerQuickActions } from './customer-quick-actions';
 import { summarizeAccounts } from '../../dashboard-accounts';
 
 describe('CustomerQuickActions', () => {
-  it('navigates only to accounts without sending transactions', async () => {
+  it('navigates to accounts and invitations without sending transactions', async () => {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([{ path: 'customer/accounts', children: [] }]),
+        provideRouter([
+          { path: 'customer/accounts', children: [] },
+          { path: 'customer/invitations', children: [] },
+        ]),
       ],
     });
     const fixture = TestBed.createComponent(CustomerQuickActions);
@@ -26,7 +29,6 @@ describe('CustomerQuickActions', () => {
       'Transfer',
       'Apply for an individual account',
       'Apply for a joint account',
-      'View joint account invitations',
     ]);
     for (const button of buttons) {
       expect(button.getAttribute('aria-disabled')).toBe('true');
@@ -37,6 +39,9 @@ describe('CustomerQuickActions', () => {
     root.querySelector('a')!.click();
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/customer/accounts');
+    root.querySelector<HTMLAnchorElement>('a[href="/customer/invitations"]')!.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/customer/invitations');
     TestBed.inject(HttpTestingController).verify();
   });
   it('keeps placeholder operations disabled even with approval', () => {
@@ -45,6 +50,6 @@ describe('CustomerQuickActions', () => {
     fixture.componentRef.setInput('summary', { state: 'loaded', approved: 1 });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('You need');
-    expect(fixture.nativeElement.querySelectorAll('button[aria-disabled=true]')).toHaveLength(6);
+    expect(fixture.nativeElement.querySelectorAll('button[aria-disabled=true]')).toHaveLength(5);
   });
 });

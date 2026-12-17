@@ -1,9 +1,14 @@
 <section class="card" aria-labelledby="actions">
   <header class="card__header">
     <h2 class="card__title" id="actions">Quick actions</h2>
-    <a class="btn btn--primary" [routerLink]="accountsUrl"
-      ><app-icon name="wallet" />View accounts</a
-    >
+    <div class="cluster">
+      <a class="btn btn--primary" [routerLink]="accountsUrl"
+        ><app-icon name="wallet" />View accounts</a
+      >
+      <a class="btn btn--secondary" [routerLink]="invitationsUrl"
+        ><app-icon name="mail" />View invitations</a
+      >
+    </div>
   </header>
   <div class="card__body stack">
     <p id="inactive" class="text-muted text-sm mb-0">These actions aren't available yet.</p>

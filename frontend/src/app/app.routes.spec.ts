@@ -3,6 +3,8 @@ import { ActivatedRouteSnapshot, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { dashboardLayoutRoutes } from './layouts/dashboard-layout/dashboard-layout.routes';
+import type { UserRole } from './core/models/user-role.model';
+import { SessionService } from './core/services/session.service';
 
 describe('application routes', () => {
   beforeEach(() => {
@@ -31,37 +33,74 @@ describe('application routes', () => {
     expect(routes.at(-1)?.path).toBe('**');
   });
 
-  it.each(['/customer/accounts/42', '/employee/customers', '/admin/transactions/transfer'])(
-    'keeps the prepared dashboard destination %s inactive in production',
-    async (url) => {
-      const harness = await RouterTestingHarness.create(url);
-      expect(harness.routeNativeElement?.matches('app-not-found')).toBe(true);
-      expect(TestBed.inject(Router).url).toBe(url);
-    },
-  );
+  it.each([
+    '/customer/accounts/42',
+    '/customer/invitations',
+    '/employee/customers',
+    '/admin/transactions/transfer',
+  ])('redirects signed-out visitors from %s to sign in', async (url) => {
+  await RouterTestingHarness.create(url);
+
+  const router = TestBed.inject(Router);
+  const destination = router.parseUrl(router.url);
+
+  // The authentication guard preserves the requested URL for sign-in.
+  expect(destination.root.children['primary']?.segments.map((segment) => segment.path))
+    .toEqual(['login']);
+  expect(destination.queryParams['returnUrl']).toBe(url);
+  });
 });
 
 describe('prepared dashboard routes in a test-only router', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter(dashboardLayoutRoutes)] });
   });
+  function signInForDashboardRoute(url: string): void {
+  const area = url.split('/')[1];
+
+  // Give each route test a user who belongs in the dashboard it opens.
+  const roles: Readonly<Partial<Record<string, UserRole>>> = {
+    customer: 'CUSTOMER',
+    employee: 'EMPLOYEE',
+    admin: 'ADMIN',
+  };
+
+  const role = roles[area];
+  if (!role) {
+    throw new Error(`No dashboard role for test URL: ${url}`);
+  }
+
+  TestBed.inject(SessionService).setUser({
+    userId: 1,
+    username: 'routing-test-user',
+    role,
+  });
+}
 
   it.each([
     ['/customer', '/customer/dashboard', 'Customer dashboard'],
     ['/employee', '/employee/dashboard', 'Employee dashboard'],
     ['/admin', '/admin/dashboard', 'Administrator dashboard'],
   ])('redirects %s to its dashboard inside Dashboard Layout', async (url, destination, heading) => {
+    signInForDashboardRoute(url);
     const harness = await RouterTestingHarness.create(url);
     expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe(heading);
     expect(TestBed.inject(Router).url).toBe(destination);
   });
 
+  it('loads invitations in the prepared dashboard layout', async () => {
+    const harness = await RouterTestingHarness.create('/customer/invitations');
+    expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+    expect(
+      harness.routeNativeElement?.querySelector('main app-joint-invitations h1')?.textContent,
+    ).toBe('Joint account invitations');
+  });
+
   it.each([
     ['/customer/applications', 'Applications'],
     ['/customer/applications/individual', 'Individual application'],
     ['/customer/applications/joint', 'Joint application'],
-    ['/customer/invitations', 'Invitations'],
     ['/customer/transactions', 'Transactions'],
     ['/customer/transactions/deposit', 'Deposit'],
     ['/customer/transactions/withdraw', 'Withdraw'],
@@ -78,6 +117,7 @@ describe('prepared dashboard routes in a test-only router', () => {
     ['/admin/transactions/withdraw', 'Withdraw'],
     ['/admin/transactions/transfer', 'Transfer'],
   ])('resolves the nested lazy route %s', async (url, heading, id?: string) => {
+    signInForDashboardRoute(url);
     const harness = await RouterTestingHarness.create(url);
     expect(
       harness.routeNativeElement?.querySelector('main app-route-unavailable h1')?.textContent,

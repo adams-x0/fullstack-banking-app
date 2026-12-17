@@ -1,0 +1,97 @@
+<div class="container stack">
+  <header>
+    <span class="eyebrow">Joint accounts</span>
+    <h1>Joint account invitations</h1>
+  </header>
+  @let response = decision();
+  @let request = invitations.request;
+  @if (!invitations.customerId()) {
+    <p>A customer session is required. <a [routerLink]="routes.login">Sign in</a></p>
+  } @else {
+    @if (response.state === 'success') {
+      <app-success-message [message]="response.message" />
+    }
+    @if (response.state === 'error' || request.error()) {
+      <app-error-message
+        [message]="
+          response.state === 'error' ? response.message : 'We couldn’t load your invitations.'
+        "
+      />
+      <div>
+        <button type="button" class="btn btn--secondary" (click)="refresh()">
+          Refresh invitations
+        </button>
+      </div>
+    } @else if (request.isLoading()) {
+      <app-loading-spinner label="Loading invitations" />
+    } @else if (request.hasValue()) {
+      @if (response.state === 'saving') {
+        <app-loading-spinner label="Saving your response" />
+      }
+      @for (invite of request.value(); track invite.accountId) {
+        <article class="card">
+          <header class="card__header">
+            <h2 class="card__title">Joint account {{ invite.accountId }}</h2>
+            <span class="text-sm text-muted"
+              >Invited {{ invite.invitedAt | date: 'mediumDate' }}</span
+            >
+          </header>
+          <div class="card__body">
+            <p>
+              <strong>{{ invite.applicantUsername }}</strong> invited you to join this account.
+            </p>
+            <p class="text-sm text-muted">The account is pending approval.</p>
+          </div>
+          <footer class="card__footer">
+            <button
+              type="button"
+              class="btn btn--secondary"
+              [disabled]="response.state === 'saving'"
+              [attr.aria-label]="'Decline invitation for account ' + invite.accountId"
+              (click)="ask(invite, 'decline')"
+            >
+              Decline
+            </button>
+            <button
+              type="button"
+              class="btn btn--primary"
+              [disabled]="response.state === 'saving'"
+              [attr.aria-label]="'Accept invitation for account ' + invite.accountId"
+              (click)="ask(invite, 'accept')"
+            >
+              Accept
+            </button>
+          </footer>
+        </article>
+      } @empty {
+        <app-empty-state
+          title="No pending invitations"
+          description="New joint account invitations will appear here."
+        />
+      }
+    }
+    <a [routerLink]="routes.customer.dashboard">Back to dashboard</a>
+    @let accepting = response.state === 'confirm' && response.action === 'accept';
+    <app-confirmation-dialog
+      [open]="response.state === 'confirm'"
+      [title]="accepting ? 'Accept invitation?' : 'Decline invitation?'"
+      [message]="
+        response.state === 'confirm'
+          ? (accepting ? 'Accept' : 'Decline') +
+            ' the invitation from ' +
+            response.invitation.applicantUsername +
+            ' for joint account ' +
+            response.invitation.accountId +
+            '? ' +
+            (accepting
+              ? 'The account will still need approval.'
+              : 'You cannot change this response later.')
+          : ''
+      "
+      [tone]="accepting ? 'default' : 'danger'"
+      [confirmLabel]="accepting ? 'Accept invitation' : 'Decline invitation'"
+      (cancelled)="decision.set({ state: 'idle' })"
+      (confirmed)="confirm()"
+    />
+  }
+</div>
