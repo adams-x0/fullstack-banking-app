@@ -10,9 +10,9 @@ import { EmptyState } from '../../../../shared/components/empty-state/empty-stat
 import { ErrorMessage } from '../../../../shared/components/error-message/error-message';
 import { LoadingSpinner } from '../../../../shared/components/loading-spinner/loading-spinner';
 import { AccountOwnershipInfo } from '../../components/account-ownership/account-ownership';
-import { allowsBankingOperations } from '../../models/account-status.model';
 import { toAccountCardData, type Account } from '../../models/account.model';
 import { AccountService } from '../../services/account.service';
+import { getAccountActions } from '../../utils/account-eligibility.utils';
 
 type LoadState = 'loading' | 'loaded' | 'invalid' | 'unavailable' | 'error';
 
@@ -49,10 +49,8 @@ export class AccountDetails {
     const account = this.account();
     return account ? toAccountCardData(account) : null;
   });
-  protected readonly canTransact = computed(() => {
-    const account = this.account();
-    return account !== null && allowsBankingOperations(account.status);
-  });
+  /** Which actions this account allows, re-checked whenever the account is (re)loaded. */
+  protected readonly actions = computed(() => getAccountActions(this.account()));
   protected readonly currentUserId = computed(() => this.session.user()?.userId ?? null);
   protected readonly isLoading = computed(() => this.state() === 'loading');
 

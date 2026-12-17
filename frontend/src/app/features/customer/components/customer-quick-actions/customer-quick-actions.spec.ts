@@ -2,37 +2,59 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import type { Account } from '../../../accounts/models/account.model';
 import { CustomerQuickActions } from './customer-quick-actions';
-import { summarizeAccounts } from '../../dashboard-accounts';
+import { summarizeAccounts, type DashboardAccounts } from '../../dashboard-accounts';
+
+function account(changes: Partial<Account> = {}): Account {
+  return {
+    id: '1001',
+    type: 'INDIVIDUAL',
+    status: 'APPROVED',
+    balanceCents: 0,
+    appliedAt: '2026-12-01T10:00:00Z',
+    reviewedAt: '2026-12-02T09:00:00Z',
+    ownership: { appliedByUserId: 7, reviewedByUserId: 3 },
+    ...changes,
+  };
+}
+
+function setup(summary: DashboardAccounts) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([
+        { path: 'customer/accounts', children: [] },
+        { path: 'customer/invitations', children: [] },
+        { path: 'customer/transactions/deposit', children: [] },
+      ]),
+    ],
+  });
+  const fixture = TestBed.createComponent(CustomerQuickActions);
+  fixture.componentRef.setInput('summary', summary);
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  const labels = (selector: string) =>
+    Array.from(root.querySelectorAll(selector), (el) => el.textContent.trim());
+  const note = () => root.querySelector('#eligibility')?.textContent.trim();
+  return { fixture, root, labels, note };
+}
 
 describe('CustomerQuickActions', () => {
   it('navigates to accounts and invitations without sending transactions', async () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([
-          { path: 'customer/accounts', children: [] },
-          { path: 'customer/invitations', children: [] },
-        ]),
-      ],
-    });
-    const fixture = TestBed.createComponent(CustomerQuickActions);
-    fixture.componentRef.setInput('summary', summarizeAccounts([]));
-    fixture.detectChanges();
-    const root: HTMLElement = fixture.nativeElement;
-    expect(root.textContent).toContain('You need an approved account');
-    const buttons = root.querySelectorAll('button');
-    expect(Array.from(buttons, (b) => b.textContent.trim())).toEqual([
+    const { fixture, root, labels, note } = setup(summarizeAccounts([]));
+    expect(note()).toBe('You need an approved bank account to perform this operation.');
+    expect(labels('button')).toEqual([
       'Deposit',
       'Withdraw',
       'Transfer',
       'Apply for an individual account',
       'Apply for a joint account',
     ]);
+    const buttons = root.querySelectorAll('button');
     for (const button of buttons) {
       expect(button.getAttribute('aria-disabled')).toBe('true');
-      expect(button.getAttribute('aria-describedby')).toContain('inactive');
       button.click();
     }
     expect(TestBed.inject(Router).url).toBe('/');
@@ -44,12 +66,58 @@ describe('CustomerQuickActions', () => {
     expect(TestBed.inject(Router).url).toBe('/customer/invitations');
     TestBed.inject(HttpTestingController).verify();
   });
-  it('keeps placeholder operations disabled even with approval', () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    const fixture = TestBed.createComponent(CustomerQuickActions);
-    fixture.componentRef.setInput('summary', { state: 'loaded', approved: 1 });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('You need');
-    expect(fixture.nativeElement.querySelectorAll('button[aria-disabled=true]')).toHaveLength(5);
+
+  it('points restricted money actions at the eligibility message and applications at theirs', () => {
+    const { root } = setup(summarizeAccounts([]));
+    const describedBy = Array.from(root.querySelectorAll('button'), (b) =>
+      b.getAttribute('aria-describedby'),
+    );
+    expect(describedBy).toEqual([
+      'eligibility',
+      'eligibility',
+      'eligibility',
+      'inactive',
+      'inactive',
+    ]);
+  });
+
+  it('offers deposit, withdraw and transfer links once one account is approved', async () => {
+    const { fixture, root, labels, note } = setup(
+      summarizeAccounts([account({ id: '1001', status: 'PENDING' }), account({ id: '1002' })]),
+    );
+    const hrefs = Array.from(root.querySelectorAll('.actions a'), (a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '/customer/transactions/deposit',
+      '/customer/transactions/withdraw',
+      '/customer/transactions/transfer',
+    ]);
+    expect(labels('button')).toEqual([
+      'Apply for an individual account',
+      'Apply for a joint account',
+    ]);
+    expect(note()).toContain('The bank still checks every transaction');
+    root.querySelector<HTMLAnchorElement>('.actions a')!.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/customer/transactions/deposit');
+    TestBed.inject(HttpTestingController).verify();
+  });
+
+  it.each(['PENDING', 'DENIED', 'CANCELLED', 'UNKNOWN'] as const)(
+    'keeps money actions disabled when the only account is %s',
+    (status) => {
+      const { root, note } = setup(summarizeAccounts([account({ status })]));
+      expect(root.querySelectorAll('.actions a')).toHaveLength(0);
+      expect(note()).toBe('You need an approved bank account to perform this operation.');
+    },
+  );
+
+  it.each([
+    ['loading', 'Please wait while account eligibility is verified.'],
+    ['error', 'Account information is currently unavailable.'],
+  ] as const)('keeps money actions disabled while the accounts are %s', (state, message) => {
+    const { root, note } = setup({ state });
+    expect(root.querySelectorAll('.actions a')).toHaveLength(0);
+    expect(root.querySelectorAll('button[aria-disabled=true]')).toHaveLength(5);
+    expect(note()).toBe(message);
   });
 });

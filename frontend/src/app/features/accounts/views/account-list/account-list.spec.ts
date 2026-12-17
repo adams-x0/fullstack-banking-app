@@ -106,10 +106,13 @@ describe('AccountList', () => {
       '/customer/transactions/transfer?accountId=1001',
     ]);
 
-    for (const item of [pending, unknown]) {
-      expect(links(item)).toEqual(['View Details']);
-      expect(item.textContent).toContain('Financial actions are available only for approved accounts');
-    }
+    expect(links(pending)).toEqual(['View Details']);
+    expect(pending.textContent).toContain(
+      'Financial operations are unavailable until this account is approved.',
+    );
+    expect(links(unknown)).toEqual(['View Details']);
+    expect(unknown.textContent).toContain('Account eligibility could not be verified.');
+    expect(approved.querySelector('.unavailable-note')).toBeNull();
   });
 
   it('links to account applications', () => {
@@ -316,7 +319,16 @@ describe('AccountList search and filters', () => {
     const [approved, , pending] = Array.from(root.querySelectorAll('.account-item'));
     expect(approved.textContent).toContain('Deposit');
     expect(pending.textContent).not.toContain('Deposit');
-    expect(pending.textContent).toContain('available only for approved accounts');
+    expect(pending.textContent).toContain('unavailable until this account is approved');
+  });
+
+  it('checks each account on its own: one approved account does not unlock the others', () => {
+    const { root, answer } = setup();
+    answer(ACCOUNTS);
+    const withDeposit = Array.from(root.querySelectorAll('.account-item'))
+      .filter((item) => item.textContent?.includes('Deposit'))
+      .map((item) => item.querySelector('app-account-card p')?.textContent?.trim());
+    expect(withDeposit).toEqual(['Account 10001', 'Account 10002']);
   });
 
   it('shows "No Matching Accounts", not "No Bank Accounts", and Reset Filters brings every account back', () => {

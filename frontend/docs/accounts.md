@@ -12,6 +12,9 @@
 | `models/account-type.model.ts` | `AccountType`: `INDIVIDUAL`, `JOINT` |
 | `models/account-status.model.ts` | `AccountStatus`: `PENDING`, `APPROVED`, `DENIED`, `CANCELLED`; `toDisplayStatus()`, `allowsBankingOperations()` |
 | `models/account-owner.model.ts` | `AccountOwnership`: the user IDs the backend sends (`appliedBy`, `reviewedBy`) |
+| `models/account-action.model.ts` | `AccountAction`: `VIEW_DETAILS`, `DEPOSIT`, `WITHDRAW`, `TRANSFER`; `FinancialAction`, `FINANCIAL_ACTIONS` |
+| `models/account-action-availability.model.ts` | `AccountActionAvailability` (`allowed`, `reason`) and `AccountActions` (one account's actions plus its restriction message) |
+| `utils/account-eligibility.utils.ts` | Which actions an account allows, and why not. See "Account action eligibility" below |
 
 ## Backend endpoints
 
@@ -43,7 +46,7 @@ ngOnInit() {
 }
 ```
 
-- Use `allowsBankingOperations(account.status)` before offering deposit, withdraw, or transfer. It is true only for `APPROVED`.
+- Use the eligibility utilities (`getAccountActions`, `canDeposit`, …) before offering deposit, withdraw, or transfer. They allow money actions only for `APPROVED` accounts.
 - For details pages, `error.status === 404` means "not found or not yours".
 
 ## Data rules
@@ -66,7 +69,7 @@ ngOnInit() {
 - **States:** loading → list, empty state ("No Bank Accounts" with an Apply action), or error with **Try again**. An error is never shown as an empty list.
 - **Refresh** keeps the old cards visible but faded (`aria-busy`) and ignores extra clicks while a request is running. A failed refresh clears the old accounts so stale balances are not shown.
 - **Cards** reuse the shared `AccountCard` and status badge. Joint accounts show a "Shared balance" note.
-- **Actions:** View Details for every account. Deposit, Withdraw and Transfer only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read.
+- **Actions:** View Details for every account. Deposit, Withdraw and Transfer only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read. Other accounts show why (see "Account action eligibility"). Each account is checked on its own.
 - **Search and filters:** see "Account search and filters" below.
 - **Not visible in the browser yet:** dashboard routes are mounted only once route guards exist.
 
@@ -77,7 +80,7 @@ ngOnInit() {
 
 - **Shows:** the shared `AccountCard` (type, ID, balance, status badge), applied and reviewed dates, ownership information, and available actions. Joint accounts show a "Shared account balance" note.
 - **Not shown:** the reviewing employee's ID, and any user IDs.
-- **Actions:** Deposit, Withdraw and Transfer only for `APPROVED` accounts (`allowsBankingOperations`), linked as `?accountId=<id>`. Back to My Accounts is always shown.
+- **Actions:** Deposit, Withdraw and Transfer only for `APPROVED` accounts (`getAccountActions`), linked as `?accountId=<id>`. Other statuses show the reason instead. Back to My Accounts is always shown.
 - **States:**
 
   | Result | Screen |
@@ -127,3 +130,32 @@ Usage:
     <app-account-filters [(filter)]="criteria" [total]="accounts().length" [matching]="items().length" />
 
 The logic is plain functions in `utils/account-filter.utils.ts` (`filterAccounts`, `matchesSearch`, `matchesAccountType`, `matchesAccountStatus`, `hasActiveFilters`), with no Angular, so it can be reused on other pages.
+
+
+## Account action eligibility
+
+`utils/account-eligibility.utils.ts` is the one place that decides which account actions the frontend offers. The account list, account details and the dashboard quick actions all use it, so they always agree. It follows the Spring Boot rules (`TransactionService`): money operations need an `APPROVED` account with `ACCEPTED` ownership, and `GET /api/accounts` returns only accounts with accepted ownership.
+
+| Account | View details | Deposit / Withdraw / Transfer | Message |
+|---|---|---|---|
+| Approved | yes | yes | none |
+| Pending | yes | no | Financial operations are unavailable until this account is approved. |
+| Denied | yes | no | Financial operations are unavailable because this account application was denied. |
+| Cancelled | yes | no | Financial operations are unavailable because this account has been cancelled. |
+| Unknown status | yes | no | Account eligibility could not be verified. |
+| Missing or invalid (bad ID, unknown type) | no | no | Account information is currently unavailable. |
+
+For a collection, such as the dashboard quick actions (`getCollectionAvailability`):
+
+| Accounts | Money actions | Message |
+|---|---|---|
+| still loading | disabled | Please wait while account eligibility is verified. |
+| failed to load | disabled | Account information is currently unavailable. |
+| none approved | disabled | You need an approved bank account to perform this operation. |
+| at least one approved | links to the transaction pages | none |
+
+- **Functions:** `getActionAvailability(account, action)` returns `{ allowed, reason? }`. `getAccountActions(account)` returns every action for one account plus its `restriction` message. There are also `isApprovedAccount`, `canViewAccountDetails`, `canDeposit`, `canWithdraw`, `canTransfer`, `getEligibleAccounts` (a new array, e.g. the account choices on a transaction page) and `hasEligibleAccount`.
+- **Balance is not checked:** an approved account with $0.00 or "Balance unavailable" still allows actions. The transaction pages and the backend check amounts and funds.
+- **Pure functions:** no API calls, no changes to the accounts, nothing stored in the browser.
+- **Not security:** hiding a button only guides the customer. The backend still rejects any operation on an account that isn't approved or isn't theirs.
+- Disabled quick actions use `aria-disabled` and `aria-describedby`, so screen readers read the reason. The message is announced when it changes (`aria-live`).

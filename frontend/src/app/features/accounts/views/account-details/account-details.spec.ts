@@ -134,15 +134,24 @@ describe('AccountDetails', () => {
     ]);
   });
 
-  it.each(['PENDING', 'DENIED', 'CANCELLED', 'UNKNOWN'] as const)(
-    'offers no financial actions for a %s account',
-    async (status) => {
-      const { root, answer, actionLinks } = await setup();
-      answer(account({ status }));
-      expect(actionLinks()).toEqual([]);
-      expect(root.textContent).toContain('available only for approved accounts');
-    },
-  );
+  it.each([
+    ['PENDING', 'Financial operations are unavailable until this account is approved.'],
+    ['DENIED', 'Financial operations are unavailable because this account application was denied.'],
+    ['CANCELLED', 'Financial operations are unavailable because this account has been cancelled.'],
+    ['UNKNOWN', 'Account eligibility could not be verified.'],
+  ] as const)('offers no financial actions for a %s account and says why', async (status, reason) => {
+    const { root, answer, actionLinks } = await setup();
+    answer(account({ status }));
+    expect(actionLinks()).toEqual([]);
+    expect(root.querySelector('.unavailable-note')?.textContent?.trim()).toBe(reason);
+  });
+
+  it('shows no restriction message for an approved account, even with a zero balance', async () => {
+    const { root, answer, actionLinks } = await setup();
+    answer(account({ balanceCents: 0 }));
+    expect(actionLinks()).toHaveLength(3);
+    expect(root.querySelector('.unavailable-note')).toBeNull();
+  });
 
   it('shows UNKNOWN status safely', async () => {
     const { root, answer } = await setup();

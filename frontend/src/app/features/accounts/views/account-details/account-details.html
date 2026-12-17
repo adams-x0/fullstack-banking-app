@@ -82,37 +82,43 @@
             <h2 class="card__title">Available Actions</h2>
           </header>
           <div class="card__body">
-            @if (canTransact()) {
+            @let can = actions();
+            @if (can.deposit || can.withdraw || can.transfer) {
               <div class="btn-group actions">
-                <a
-                  class="btn btn--primary"
-                  [routerLink]="routes.deposit"
-                  [queryParams]="{ accountId: current.id }"
-                  [attr.aria-label]="'Deposit to account ' + current.id"
-                >
-                  Deposit
-                </a>
-                <a
-                  class="btn btn--secondary"
-                  [routerLink]="routes.withdraw"
-                  [queryParams]="{ accountId: current.id }"
-                  [attr.aria-label]="'Withdraw from account ' + current.id"
-                >
-                  Withdraw
-                </a>
-                <a
-                  class="btn btn--secondary"
-                  [routerLink]="routes.transfer"
-                  [queryParams]="{ accountId: current.id }"
-                  [attr.aria-label]="'Transfer from account ' + current.id"
-                >
-                  Transfer
-                </a>
+                @if (can.deposit) {
+                  <a
+                    class="btn btn--primary"
+                    [routerLink]="routes.deposit"
+                    [queryParams]="{ accountId: current.id }"
+                    [attr.aria-label]="'Deposit to account ' + current.id"
+                  >
+                    Deposit
+                  </a>
+                }
+                @if (can.withdraw) {
+                  <a
+                    class="btn btn--secondary"
+                    [routerLink]="routes.withdraw"
+                    [queryParams]="{ accountId: current.id }"
+                    [attr.aria-label]="'Withdraw from account ' + current.id"
+                  >
+                    Withdraw
+                  </a>
+                }
+                @if (can.transfer) {
+                  <a
+                    class="btn btn--secondary"
+                    [routerLink]="routes.transfer"
+                    [queryParams]="{ accountId: current.id }"
+                    [attr.aria-label]="'Transfer from account ' + current.id"
+                  >
+                    Transfer
+                  </a>
+                }
               </div>
-            } @else {
-              <p class="text-sm text-muted unavailable-note">
-                Deposits, withdrawals, and transfers are available only for approved accounts.
-              </p>
+            }
+            @if (can.restriction; as reason) {
+              <p class="text-sm text-muted unavailable-note">{{ reason }}</p>
             }
           </div>
         </section>
