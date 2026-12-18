@@ -1,62 +1,24 @@
-/*
- * SUMMARY (read this first)
- * -------------------------
- * File: src/app/core/interceptors/error.interceptor.ts
- *
- * An interceptor is a function that sits between your app and the network.
- * Every HTTP request passes through it on the way out, and every response (or
- * failure) passes through it on the way back. This one watches for FAILED
- * requests to the backend (URLs starting with /api/) and does four things:
- *
- *   1. Works out what went wrong: a backend error code if the body is valid,
- *      otherwise 'UNKNOWN_ERROR', plus the HTTP status.
- *   2. Picks a friendly message written by the frontend. Raw server text is
- *      never shown to users.
- *   3. Shows that message in the shared banner (NotificationService), unless
- *      the request asked to handle its own error inline.
- *   4. Re-throws a clean ApiError so the code that made the request can still
- *      react to it (for example a form showing errors next to its fields).
- *
- * Message priority (first match wins):
- *   backend error code  ->  HTTP status  ->  generic 5xx text  ->  generic text
- *
- * It never retries a request. A repeated financial request could move money
- * twice, so the user must check the result and decide.
- */
-
-// `inject` lets a plain function ask Angular for a service.
 import { inject } from '@angular/core';
-// Types and helpers from Angular's HTTP library:
-//  - HttpContextToken : a label for attaching extra info to ONE request.
-//  - HttpErrorResponse: the object Angular creates when a request fails.
-//  - HttpInterceptorFn: the type of an interceptor function.
 import {
     HttpContextToken,
     HttpErrorResponse,
     HttpInterceptorFn,
 } from '@angular/common/http';
-// RxJS is the library Angular uses for streams of values over time.
-//  - catchError: runs your code only when the stream fails.
-//  - throwError: creates a stream that fails with an error you provide.
 import { catchError, throwError } from 'rxjs';
-// Our own error type and the runtime check for the backend's JSON shape.
 import { ApiError, isBackendApiError } from '../models/api-error.model';
-// The shared "mailbox" that the error banner reads from.
 import { NotificationService } from '../services/notification.service';
 import { SessionService } from '../services/session.service';
 
-// A form can handle an error inline and suppress the shared banner.
-// This flag stays in Angular and is never sent to Spring Boot.
-//
-// A request can carry this flag like a sticky note. Defaults to false
-// (`() => false`), which means "show the banner as usual". A form that wants
-// to show its own error sets it to true on its request.
+/**
+ * Per-request opt-out from the shared banner. Set it to `true` in the request's
+ * `HttpContext` when the caller shows the failure itself (the login and
+ * registration forms do). It only suppresses the banner: the request still
+ * fails with an `ApiError`, so the caller must handle every error it can get.
+ * The flag stays in Angular and is never sent to Spring Boot.
+ */
 export const HANDLE_ERROR_INLINE = new HttpContextToken<boolean>(() => false);
 
-// Lookup table 1: backend error code -> friendly message.
-// A Map stores pairs of (key, value). `ReadonlyMap` means nobody can add or
-// change entries after creation. Each inner [ 'KEY', 'text' ] is one pair.
-// These codes come from the Spring Boot backend.
+/** Message for each backend error code. These codes come from Spring Boot. */
 const businessMessages: ReadonlyMap<string, string> = new Map([
     ['INVALID_CREDENTIALS', 'The username or password is incorrect.'],
     ['AUTHENTICATION_REQUIRED', 'Please sign in to continue.'],
@@ -67,9 +29,11 @@ const businessMessages: ReadonlyMap<string, string> = new Map([
     ['AUTHENTICATION_UNAVAILABLE', 'Sign-in is temporarily unavailable.'],
 ]);
 
-// Lookup table 2: HTTP status number -> friendly message.
-// Used when there is no matching backend code. Status 0 is special: it means
-// the browser got no response at all (offline, or the server is unreachable).
+/**
+ * Fallback message for each HTTP status, used when there is no matching
+ * backend code. Status 0 means the browser got no response at all (offline,
+ * or the server is unreachable).
+ */
 const statusMessages: ReadonlyMap<number, string> = new Map([
     [0, 'Could not reach the server. Check your connection.'],
     [400, 'Please check your input and try again.'],
@@ -80,8 +44,7 @@ const statusMessages: ReadonlyMap<number, string> = new Map([
     [503, 'The service is temporarily unavailable.'],
 ]);
 
-// Lookup table 3: form field name -> friendly message for that field.
-// Fields that are not listed here get a generic message further down.
+/** Message for each form field the backend can report. Unlisted fields get a generic one. */
 const fieldMessages: ReadonlyMap<string, string> = new Map([
     ['username', 'Enter a username of up to 50 characters.'],
     ['password', 'Check that your password meets the requirements.'],
@@ -90,61 +53,61 @@ const fieldMessages: ReadonlyMap<string, string> = new Map([
     ['email', 'Enter a valid email address.'],
 ]);
 
-// The interceptor itself. Angular calls it for every HTTP request.
-// `request` is the outgoing request. `next` sends it onward (to the next
-// interceptor or to the network). The arrow function `(request, next) => {...}`
-// is how a function is written without a name.
+/**
+ * Converts failed `/api/` requests into an `ApiError` with frontend-written text.
+ *
+ * Why convert: the server's raw message can contain technical detail, and a
+ * proxy or network failure may not return our JSON at all. Mapping the error
+ * code or status to our own wording means users always see a safe, readable
+ * message, and components get one predictable error type.
+ *
+ * Who displays the error: this interceptor publishes it to the shared banner
+ * through `NotificationService` unless the request set `HANDLE_ERROR_INLINE`,
+ * in which case the calling feature shows it. Either way the `ApiError` is
+ * re-thrown so the caller can still react to it.
+ *
+ * Message priority, first match wins:
+ * backend error code, then HTTP status, then a generic 5xx text, then a generic text.
+ *
+ * Expired sessions: a 401 on a request that started while a user was signed in
+ * means the session ended. Instead of the generic banner, this calls
+ * `SessionService.handleSessionExpiration()`, which signs the user out locally
+ * and redirects to `/login`.
+ *
+ * Requests are never retried. A repeated financial request could move money
+ * twice, so the user must check the result and decide.
+ */
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
-    // Limit this interceptor to the app's relative backend URLs.
-    // For anything else (other sites, files), send the request on untouched
-    // and leave without adding any error handling.
+    // Only the app's own backend. Other URLs pass through untouched.
     if (!request.url.startsWith('/api/')) return next(request);
 
-    // Resolve the service while Angular's injection context is active.
-    // `inject(...)` only works while Angular is setting this function up, so it
-    // is called here at the top and not later inside a callback.
+    // inject() only works while Angular is setting this function up, so the
+    // services are resolved here and not inside the catchError callback.
     const notifications = inject(NotificationService);
 
     const session = inject(SessionService);
+    // Who was signed in when the request started. Used below to ignore late
+    // failures that no longer belong to the current user.
     const startedAs = session.user();
     const path = request.url.split(/[?#]/)[0];
 
-    // `next(request)` sends the request and returns a stream of the result.
-    // `.pipe(...)` attaches steps to that stream.
     return next(request).pipe(
-        // catchError runs ONLY if the request fails. Successful responses pass
-        // through untouched. `failure` is whatever went wrong; `unknown` means
-        // we must check what it is before using it.
-// unknown is a TypeScript type annotation, not a value assignment. It doesn't change what failure holds at runtime.
-
-// It tells TypeScript: "We don't know what kind of error was thrown yet, so don't let me access properties on it until I check what it is."
+        // Successful responses pass through untouched.
         catchError((failure: unknown) => {
 
-            // If this isn't an HTTP failure (for example a bug in our own code),
-            // pass it along unchanged instead of pretending it is an API error.
+            // Not an HTTP failure (for example a bug in our own code): pass it
+            // on unchanged instead of pretending it is an API error.
             if (!(failure instanceof HttpErrorResponse)) {
                 return throwError(() => failure);
             }
 
-            // The proxy or server can return plain text or HTML instead of JSON.
-            // `failure.error` is the response body. Use it only if it passes our
-            // shape check; otherwise `body` is undefined.
+            // The proxy or server can answer with plain text or HTML. Trust the
+            // body only if it has the shape of our backend error.
             const body = isBackendApiError(failure.error) ? failure.error : undefined;
-            // `body?.code` reads `code` safely: if body is undefined it gives
-            // undefined instead of crashing. `??` supplies a fallback when the
-            // left side is undefined or null.
             const code = body?.code ?? 'UNKNOWN_ERROR';
 
-            // Keep field names so a form can find the matching control.
-            // Use frontend copy for display instead of rendering raw server text.
-            //
-            // Step by step:
-            //  - Object.keys(...) lists the field names, e.g. ['username'].
-            //    (`?? {}` uses an empty object if there are no field errors.)
-            //  - .map(...) turns each name into a pair: [name, friendly text].
-            //  - Object.fromEntries(...) builds an object from those pairs,
-            //    e.g. { username: 'Enter a username of up to 50 characters.' }.
-            // The server's own field text is dropped on purpose.
+            // Keep the backend's field names so a form can find the matching
+            // control, but replace the server text with our own copy.
             const fieldErrors = Object.fromEntries(
                 Object.keys(body?.fieldErrors ?? {}).map((field) => [
                     field,
@@ -152,13 +115,6 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
                 ]),
             );
 
-            // Choose the message to show. `??` tries each option in order and
-            // takes the first one that is not undefined:
-            //   1. a message for the backend error code
-            //   2. a message for the HTTP status
-            //   3. for any server error (500 and up), a general warning about
-            //      financial operations; otherwise a generic message
-            // `.get(...)` returns undefined when the key isn't in the table.
             const message =
                 businessMessages.get(code) ??
                 statusMessages.get(failure.status) ??
@@ -167,12 +123,15 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
                     : 'Something went wrong while completing your request.'
                 );
 
-            // Build the clean error that the rest of the app will receive.
             const error = new ApiError(failure.status, code, message, fieldErrors);
 
-            // Show the banner unless this request asked to handle its own error.
-            // `!` means "not": this runs when the inline flag is false.
-            // Compare identities by reference so late failures cannot end a newer login.
+            // A 401 for a signed-in user means the session ended on the server.
+            // Sign-in, registration and sign-out are excluded because their own
+            // 401s are ordinary failures.
+            //
+            // Comparing `startedAs` with the current user (by reference) means a
+            // slow, late failure cannot sign out, or show a banner to, someone
+            // who has since logged in again.
             const expired = failure.status === 401 && startedAs && code !== 'INVALID_CREDENTIALS'
                 && !['/api/auth/login', '/api/auth/register', '/api/auth/logout'].includes(path);
             if (expired) {

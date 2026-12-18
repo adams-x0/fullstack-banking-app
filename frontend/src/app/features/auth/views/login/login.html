@@ -1,72 +1,38 @@
-<!--
-  SUMMARY (read this first)
-  File: the Login template (login.html), next to login.ts.
-
-  The sign-in page has two states, chosen by `signedInUsername()`:
-    - Not signed in yet: show any error message, then the form.
-    - Signed in: show a short "Signed in as ..." confirmation instead.
-
-  Everything it reads (form, submit, submitting, errorMessage, signedInUsername)
-  comes from login.ts. Rendering is automatic: when a signal changes, the part
-  of the page that reads it updates by itself.
--->
 <h1>Sign in</h1>
-  <!-- errorMessage() is the text of a failed sign-in, or '' for none. When there
-     is text, draw the shared message component. [message]="message" passes the
-     text DOWN into its `message` input. -->
-  @if (errorMessage(); as message) {
-    <app-error-message [message]="message" />
-  }
 
-  <!-- formGroup connects the HTML form to the FormGroup in login.ts -->
-    <!-- (ngSubmit)="submit()" runs submit() when the form is submitted, by the
-         button or by pressing Enter in a field. `novalidate` turns off the
-         browser's own pop-up checks, because Angular's rules do the validating. -->
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <div>
-      <!-- for="login-username" ties this label to the input with that id, so
-     clicking the label focuses the field and screen readers announce it. -->
-      <label for="login-username">Username</label>
-      <!-- formControlName links this input to the `username` control in the form.
-     autocomplete="username" lets password managers fill it in.
-     maxlength stops typing past 50 characters, matching the form's rule. -->
-      <input
-        id="login-username"
-        type="text"
-        formControlName="username"
-        autocomplete="username"
-        maxlength="50"
-      />
-      <!-- "touched" means the user has visited the field (or tried to submit).
-     hasError('required') means the required rule is broken (field empty).
-     Show the hint only when both are true, so it doesn't appear before
-     the user has done anything. -->
-      @if (form.controls.username.touched && form.controls.username.hasError('required')) {
-        <p>Enter your username.</p>
-      }
-    </div>
+<!-- Failed sign-in: shown here, not in the shared banner, because the login
+     request handles its own errors. Rendered only while there is text. -->
+@if (errorMessage(); as message) {
+<app-error-message [message]="message" />
+}
 
-    <div>
-      <label for="login-password">Password</label>
-      <!-- type="password" hides the characters. autocomplete="current-password"
-     tells password managers this is the existing password, not a new one. -->
-      <input
-        id="login-password"
-        type="password"
-        formControlName="password"
-        autocomplete="current-password"
-        maxlength="128"
-      />
-      @if (form.controls.password.touched && form.controls.password.hasError('required')) {
-        <p>Enter your password.</p>
-      }
-    </div>
+<!-- `novalidate` turns off the browser's own pop-ups so Angular's rules are the
+     only validation. -->
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div>
+    <label for="login-username">Username</label>
+    <!-- autocomplete lets password managers fill the field. maxlength matches
+         the form's rule so users cannot type past it. -->
+    <input id="login-username" type="text" formControlName="username" autocomplete="username" maxlength="50" />
+    <!-- Field message: shown only after the user has visited the field or tried
+         to submit, so it does not appear before they have done anything. -->
+    @if (form.controls.username.touched && form.controls.username.hasError('required')) {
+    <p>Enter your username.</p>
+    }
+  </div>
 
-  <!-- Keep the button disabled until the current sign-in attempt finishes. -->
-  <!-- [disabled]="submitting()" is true while the request runs.
-       The {{ ... ? ... : ... }} part is a ternary: if submitting() is true
-       show 'Signing in...', otherwise show 'Sign in'. -->
-    <button type="submit" [disabled]="submitting()">
-      {{ submitting() ? 'Signing in...' : 'Sign in' }}
-    </button>
-  </form>
+  <div>
+    <label for="login-password">Password</label>
+    <!-- "current-password" tells password managers this is an existing password. -->
+    <input id="login-password" type="password" formControlName="password" autocomplete="current-password"
+      maxlength="128" />
+    @if (form.controls.password.touched && form.controls.password.hasError('required')) {
+    <p>Enter your password.</p>
+    }
+  </div>
+
+  <!-- Disabled while a sign-in is running, so a second click cannot send another request. -->
+  <button type="submit" [disabled]="submitting()">
+    {{ submitting() ? 'Signing in...' : 'Sign in' }}
+  </button>
+</form>

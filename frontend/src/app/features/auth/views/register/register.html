@@ -1,102 +1,49 @@
-<!--
-  SUMMARY (read this first)
-  File: the Register template (register.html), next to register.ts.
-
-  The sign-up page has two states, chosen by `registered()`:
-    - After the account is created: a success message and a link to sign in.
-    - Before that: any form-level error, then the form itself.
-
-  The form is drawn with a loop over the `fields` list in register.ts, so the
-  five inputs share one block of markup. For each field the page shows messages
-  from the browser's own rules (clientMessages) and from the backend
-  (serverMessages), and links them to the input for screen readers.
--->
-
 <h1>Register</h1>
 
-<!-- registered() is true once the server has accepted the registration. -->
+<!-- Two states: a confirmation once the account exists, otherwise the form. -->
 @if (registered()) {
-    <p role="status">Account created. You can now sign in.</p>
-    <!-- [routerLink] makes a link that moves within the app without reloading.
-           loginUrl comes from register.ts. -->
-    <a [routerLink]="loginUrl">Sign in</a>
+<p role="status">Account created. You can now sign in.</p>
+<a [routerLink]="loginUrl">Sign in</a>
 } @else {
-    <!-- errorMessage() is the form-level text, or '' for none. `as message` names
-           it. [message]="message" passes it DOWN into the message component. -->
-    @if (errorMessage(); as message) {
-    <!-- The shared message component shows form-level errors, such as a taken username. -->
-         <app-error-message [message]="message" />
+<!-- Form-level failure, for example a username that is already taken. -->
+@if (errorMessage(); as message) {
+<app-error-message [message]="message" />
+}
+
+<!-- `novalidate` turns off the browser's own pop-ups so Angular's rules are the
+       only validation. -->
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <!-- One block of markup for all five fields, driven by `fields` in register.ts.
+         `track field.name` lets Angular reuse each field's elements on updates. -->
+    @for (field of fields; track field.name) {
+    @let clientErrors = clientMessages(field);
+    @let serverErrors = serverMessages(field.name);
+    @let hasError = clientErrors.length > 0 || serverErrors.length > 0;
+
+    <div>
+        <label [for]="'register-' + field.name">{{ field.label }}</label>
+        <!-- The id gives each field a unique label target. aria-invalid and
+             aria-describedby are set only while there is an error, so screen
+             readers announce the problem together with the field. Typing clears
+             the backend's old message for this field. -->
+        <input [id]="'register-' + field.name" [type]="field.type" [formControlName]="field.name"
+            [attr.autocomplete]="field.autoComplete" [attr.maxlength]="field.maxLength"
+            [attr.aria-invalid]="hasError ? 'true' : null"
+            [attr.aria-describedby]="hasError ? 'register-' + field.name + '-error' : null"
+            (input)="clearFieldError(field.name)" required />
+
+        <!-- Merges browser and backend messages for this field. `messageId`
+             must match the aria-describedby above. -->
+        <app-form-error [messageId]="'register-' + field.name + '-error'" [clientMessages]="clientErrors"
+            [serverMessages]="serverErrors" [show]="hasError" />
+    </div>
     }
 
-<!-- Angular validates the reactive form and displays messages below the inputs -->
-<!-- [formGroup]="form" connects this HTML form to the form object in register.ts.
-       (ngSubmit)="submit()" runs submit() when the form is submitted.
-       `novalidate` turns off the browser's own pop-up checks, because Angular's
-       rules do the validating. -->
-     <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-            <!-- @for repeats this block once for each entry in `fields`.
-                     `track field.name` gives each entry an identity, so Angular can update
-                     the list efficiently. -->
-        @for (field of fields; track field.name) {
-    <!-- @let makes a named value, computed once per field, to reuse below. -->
-    <!-- The browser-side messages for this field (a list). -->
-            @let clientErrors = clientMessages(field);
-    <!-- The backend's messages for this field (a list). -->
-            @let serverErrors = serverMessages(field.name);
-                <!-- True if there is anything to show. `||` means "or". -->
-            @let hasError = clientErrors.length > 0 || serverErrors.length > 0;
+    <!-- Disabled while the request runs so it cannot be sent twice. -->
+    <button type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Creating account...' : 'Create account' }}
+    </button>
+</form>
 
-            <div>
-        <!-- Square brackets [...] set a property from an expression.
-                     `'register-' + field.name` builds an id such as register-email, so
-                     each field gets a unique one. The label's `for` matches the input's
-                     id, so clicking the label focuses the field. -->
-                <label [for]="'register-' + field.name">{{ field.label }}</label>
-                <input
-                    [id]="'register-' + field.name"
-                    [type]="field.type"
-                    [formControlName]="field.name"
-                    [attr.autocomplete]="field.autoComplete"
-                    [attr.maxlength]="field.maxLength"
-                    [attr.aria-invalid]="hasError ? 'true' : null"
-                    [attr.aria-describedby]="hasError ? 'register-' + field.name + '-error' : null"
-                    (input)="clearFieldError(field.name)"
-                    required
-                />
-
-    <!-- What each line of the input does:
-                 [type]            text, email or password, from the field list.
-                 [formControlName] links this input to the form's control of that name.
-                 [attr.autocomplete] lets browsers and password managers fill it in.
-                 [attr.maxlength]  stops typing past the limit. `attr.` sets an HTML
-                                   attribute; the matching Angular rule is in register.ts.
-                 [attr.aria-invalid] tells screen readers the value is wrong. null
-                                   removes the attribute when there is no problem.
-                 [attr.aria-describedby] points to the element with the error text,
-                                   so screen readers read it with the field.
-                 (input)           round brackets listen for an event: every keystroke
-                                   clears the backend's old message for this field.
-                 required          marks the field as mandatory for assistive tech. -->
-
-    <!-- The existing componnent combines client and server messages. -->
-    <!-- messageId is the id that aria-describedby above points to.
-                 clientMessages / serverMessages are the two lists.
-                 show says whether to draw anything at all. -->
-                 <app-form-error
-                    [messageId]="'register-' + field.name + '-error'"
-                    [clientMessages]="clientErrors"
-                    [serverMessages]="serverErrors"
-                    [show]="hasError"
-                 />
-            </div>
-        }
-
-    <!-- Disabled while the request runs. The ternary `a ? b : c` shows 'Creating
-             account...' when submitting() is true, otherwise 'Create account'. -->
-        <button type="submit" [disabled]="submitting()">
-            {{ submitting() ? 'Creating account...' : 'Create account' }}
-        </button>
-     </form>
-
-     <p>Already have an account? <a [routerLink]="loginUrl">Sign in</a></p>
+<p>Already have an account? <a [routerLink]="loginUrl">Sign in</a></p>
 }

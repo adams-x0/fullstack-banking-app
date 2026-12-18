@@ -1,46 +1,10 @@
-/*
- * SUMMARY (read this first)
- * -------------------------
- * File: the Login component (login.ts), next to login.html.
- *
- * This is the sign-in form's logic. It:
- *   1. Builds a form with a username and a password, and validates both.
- *   2. On submit, calls AuthService.login(...). The CSRF header is added by
- *      csrfInterceptor and the token is refreshed by AuthService, so this
- *      component never deals with CSRF.
- *   3. Shows errors INLINE, in this form. AuthService marks the login request
- *      HANDLE_ERROR_INLINE, so the shared banner stays quiet and this component
- *      is responsible for displaying every failure.
- *   4. On success, checks the role the server sent, stores the user in
- *      SessionService, clears the password field, and sends the user to the
- *      home page for their role (ROLE_HOME).
- *
- * Signals that hold what the template needs to draw:
- *   submitting       - true while the request runs (disable the button).
- *   errorMessage     - the safe text to show, or '' for none.
- */
-
-// Component  : the decorator that turns a class into an Angular component.
-// DestroyRef : lets code know when this component is destroyed (removed).
-// inject     : asks Angular for a service (note the lowercase i).
-// signal     : creates a reactive value that updates the template when it changes.
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-// takeUntilDestroyed: ends a stream automatically when the component is destroyed.
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-// Reactive-forms tools:
-//  - FormBuilder        : a helper that builds a form from a short description.
-//  - ReactiveFormsModule: makes the form directives (formGroup etc.) usable in the template.
-//  - Validators         : ready-made rules such as required and maxLength.
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-// finalize: runs code when a stream ends for ANY reason (success, error, canceled).
 import { finalize } from 'rxjs';
-// The error class the interceptor throws, used to recognize its errors.
 import { ApiError } from '../../../../core/models/api-error.model';
-// Talks to the backend's sign-in endpoints.
 import { AuthService } from '../../../../core/services/auth.service';
-// Keeps the signed-in user for the rest of the app.
 import { SessionService } from '../../../../core/services/session.service';
-// The shared message component, which this template can use.
 import { ErrorMessage } from '../../../../shared/components/error-message/error-message';
 
 import { ActivatedRoute, Router } from '@angular/router';
@@ -48,106 +12,102 @@ import { ROLE_HOME } from '../../../../core/constants/app-routes';
 import { safeReturnUrl } from '../../../../core/guards/return-url';
 import { isSessionUser } from '../../../../core/models/session-user.model';
 
+/**
+ * Sign-in page.
+ *
+ * Validates the form in the browser, calls `AuthService.login`, and on success
+ * stores the user in `SessionService` and navigates to the right destination.
+ * CSRF is handled elsewhere (`csrfInterceptor` and `AuthService`), so this
+ * component never touches it.
+ *
+ * Errors are shown on this page, not in the shared banner: `AuthService` marks
+ * the request `HANDLE_ERROR_INLINE`, so every failure must be displayed here.
+ */
 @Component({
-    // The custom HTML tag for this component: <app-login />.
     selector: 'app-login',
-    // Marks it as standalone (no module needed). Modern Angular does this by
-    // default, so this line is optional.
     standalone: true,
-    // The components and directives the template may use. If something is used
-    // in login.html but not listed here, Angular reports an error.
     imports: [ReactiveFormsModule, ErrorMessage],
-    // The HTML file for this component, in the same folder.
     templateUrl: './login.html',
 })
-// `export` lets the router (or other files) import this class.
 export class Login {
-    // The services this component needs, supplied by Angular.
-    // `private` keeps them out of the template. `readonly` means the property
-    // can't be reassigned.
     private readonly auth = inject(AuthService);
     private readonly session = inject(SessionService);
     private readonly destroyRef = inject(DestroyRef);
-    // `.nonNullable` gives a builder whose controls reset to their starting value
-    // ('') instead of null, so the form values are always strings.
+    // `nonNullable` makes controls reset to '' instead of null, so values are always strings.
     private readonly formBuilder = inject(FormBuilder).nonNullable;
 
-    // Used after a successful sign-in to move the user to their home page.
     private readonly router = inject(Router);
-    // The auth guard puts the requested destination in /login?returnUrl=...
+    // `authGuard` puts the page the visitor asked for in /login?returnUrl=...
     private readonly route = inject(ActivatedRoute);
 
-    // The template and this class share the same form state.
-    // Each entry is [startingValue, [rules]]. `protected` lets the template read
-    // it but hides it from other code.
+    /** Maximum lengths match the backend's limits. */
     protected readonly form = this.formBuilder.group({
         username: ['', [Validators.required, Validators.maxLength(50)]],
         password: ['', [Validators.required, Validators.maxLength(128)]],
     });
 
-    // True while the login request is running.
+    /** True while the login request runs. Disables the button and blocks double submits. */
     protected readonly submitting = signal(false);
-    // The text to show for a failed sign-in. '' means "no error".
+    /** Text for a failed sign-in, or `''` for none. Always safe, user-facing text. */
     protected readonly errorMessage = signal('');
-    // The username of the person who just signed in ('' until then).
 
-    // Runs when the form is submitted. `: void` means it returns nothing.
+    /**
+     * Handles form submission. Three outcomes:
+     * - Invalid input: mark every field as touched so the template shows its
+     *   field messages, and return without calling the API. This is why an empty
+     *   password produces "Enter your password." with no network request.
+     * - Rejected request: show the `ApiError` message in the banner above the form.
+     * - Success: store the user, then navigate.
+     */
     protected submit(): void {
-        // Ignore another click while the first request is running.
         if (this.submitting()) return;
 
-        // Clear any error left from an earlier attempt.
         this.errorMessage.set('');
 
-        // If a rule is broken, mark every field as "touched" so the template
-        // can show its problems, then stop without sending anything.
         if (this.form.invalid) {
             this.form.markAllAsTouched();
             return;
         }
 
-        // Read both values at once. `{ username, password }` pulls those two
-        // fields out of the form's value object (destructuring).
         const { username, password } = this.form.getRawValue();
-        // Tell the template a request is running.
         this.submitting.set(true);
 
-        // AuthService sends the login request. The shared interceptor supplies
-        // the CSRF header, and AuthService refreshes the token after login.
-        // Nothing is sent until .subscribe(...) below.
+        // Nothing is sent until subscribe() below.
         this.auth
             .login(username, password)
             .pipe(
-                // Stop listening if the user leaves this page during the request.
-                // Inside a method we must pass the DestroyRef we saved earlier.
+                // The saved DestroyRef is needed because this runs outside the constructor.
                 takeUntilDestroyed(this.destroyRef),
-                // However the request ends, allow the button to be used again.
+                // Re-enable the button however the request ends.
                 finalize(() => this.submitting.set(false)),
             )
             .subscribe({
-                // Runs when the login succeeds. `user` is what the server returned.
                 next: (user) => {
+                    // The server's role must be one the app knows, otherwise
+                    // there is no safe home page to send the user to.
                     if (!isSessionUser(user)) {
                         this.errorMessage.set('Your account role could not be recognized.');
                         return;
                     }
 
+                    // Store the user before navigating, so the guards see them as signed in.
                     this.session.loginHelper(user);
 
-                    // Don't keep the password in the form after signing in.
+                    // Do not keep the password in the form after signing in.
                     this.form.controls.password.reset();
 
-                    // Prefer a known destination for this role. Use the role's home otherwise.
+                    // The requested page is checked before navigating to it. `returnUrl`
+                    // comes from the query string, which anyone can edit, and it must
+                    // also belong to this user's role. Otherwise use the role's home.
                     const requested = this.route.snapshot.queryParamMap.get('returnUrl');
                     const destination = safeReturnUrl(this.router, requested, user.role) ?? ROLE_HOME[user.role];
+                    // replaceUrl keeps the login page out of the history, so Back
+                    // does not return to the sign-in form.
                     void this.router.navigateByUrl(destination, { replaceUrl: true });
                 },
-                // Runs when the login fails. `unknown` means we must check what it
-                // is before using it.
                 error: (error: unknown) => {
-                    // ApiError contains the safe message.
-                    // `instanceof ApiError` confirms it is one of ours before we read
-                    // its message. Anything else gets a generic fallback.
+                    // `ApiError` carries text written by the frontend. Anything
+                    // else gets a generic message so raw errors are never shown.
                     this.errorMessage.set(
                         error instanceof ApiError ? error.message : 'Sign-in failed. Please try again.',
                     );
