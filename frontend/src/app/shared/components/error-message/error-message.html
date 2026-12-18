@@ -1,11 +1,16 @@
 <div class="message">
+  <!-- role="alert" makes screen readers announce the text as soon as the banner
+       is added to the page, without the user having to move focus to it. -->
   <div role="alert">
+    <!-- The heading is optional; `as heading` also skips it when the title is empty. -->
     @if (title(); as heading) {
-      <strong>{{ heading }}</strong>
+    <strong>{{ heading }}</strong>
     }
     <p>{{ message() }}</p>
   </div>
+  <!-- The button only reports the click. The parent handles `dismissed` and
+       decides whether to clear the message. -->
   @if (dismissible()) {
-    <button type="button" (click)="dismissed.emit()">{{ dismissLabel() }}</button>
+  <button type="button" (click)="dismissed.emit()">{{ dismissLabel() }}</button>
   }
 </div>
