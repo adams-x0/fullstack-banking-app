@@ -51,6 +51,8 @@ const COLLAPSED_STORAGE_KEY = 'arcstone.sidebar-collapsed';
   templateUrl: './dashboard-layout.html',
   styleUrl: './dashboard-layout.css',
   host: {
+    '(window:pagehide)': 'hideBeforeHistorySnapshot()',
+    '(window:pageshow)': 'reloadRestoredDashboard($event)',
     '(document:keydown.escape)': 'onEscape()',
   },
 })
@@ -58,6 +60,7 @@ export class DashboardLayout {
   readonly brandName = input<string>(APP_BRAND.name);
 
   protected readonly session = inject(SessionService);
+  private readonly dashboardHost = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   // Opening the dialog only changes what the layout displays. The API
     // request starts when the user confirms.
@@ -153,6 +156,20 @@ export class DashboardLayout {
     if (returnFocus) {
       this.header().focusMenuButton();
     }
+  }
+
+  protected hideBeforeHistorySnapshot(): void {
+    // Hide the dashboard before the browser can save this document in history.
+    // Updating the element directly avoids waiting for another Angular render.
+    this.dashboardHost.nativeElement.style.setProperty('display', 'none', 'important');
+  }
+
+  protected reloadRestoredDashboard(event: PageTransitionEvent): void {
+    if (!event.persisted) return;
+
+    // Keep the cached dashboard hidden while a fresh Angular boot lets the
+    // route guard verify the current Spring session.
+    window.location.reload();
   }
 
   protected onEscape(): void {
