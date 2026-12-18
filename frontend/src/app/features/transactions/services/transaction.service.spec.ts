@@ -185,6 +185,18 @@ describe('TransactionService', () => {
       expect(isOutcomeUnknown(outcome.error)).toBe(false);
     });
 
+    it('leaves the shared banner hidden when the page shows the error itself', () => {
+      const outcome = run(
+        service.withdraw({ accountId: '1001', amountCents: 100 }, { handleErrorInline: true }),
+      );
+      expectPost('/api/accounts/1001/withdraw').flush(backendError('BAD_REQUEST', 'x'), {
+        status: 400,
+        statusText: 'Bad Request',
+      });
+      expect(outcome.error).toMatchObject({ status: 400 });
+      expect(TestBed.inject(NotificationService).error()).toBeNull();
+    });
+
     it('reports 404 for an account that does not exist or is not theirs', () => {
       const outcome = run(service.deposit({ accountId: '4040', amountCents: 100 }));
       expectPost('/api/accounts/4040/deposit').flush(

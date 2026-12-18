@@ -43,5 +43,14 @@ export interface TransferInput {
   amountCents: number;
 }
 
+/** Optional settings for a TransactionService call. */
+export interface TransactionOptions {
+  /**
+   * true when the page shows the error itself: the shared error banner stays hidden.
+   * The call still fails with an ApiError either way.
+   */
+  handleErrorInline?: boolean;
+}
+
 /** A check that either passes with a value or fails with a message that is safe to show. */
 export type Validation<T> = { valid: true; value: T } | { valid: false; message: string };

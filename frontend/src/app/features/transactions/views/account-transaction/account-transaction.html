@@ -1,0 +1,128 @@
+<div class="container stack">
+  <header>
+    <span class="eyebrow">Transactions</span>
+    <h1>{{ text.title }}</h1>
+    <p class="text-muted mb-0">{{ text.intro }}</p>
+  </header>
+
+  @let result = submission();
+  @switch (result.state) {
+    @case ('success') {
+      <app-success-message [title]="text.label + ' complete'" [message]="result.message" />
+      <a class="account-link" [routerLink]="[routes.accounts, result.accountId]">View account</a>
+    }
+    @case ('refused') {
+      <app-error-message [title]="text.label + ' not completed'" [message]="result.message" />
+    }
+    @case ('unknown') {
+      <app-error-message title="Not confirmed" [message]="result.message" />
+    }
+  }
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <app-loading-spinner label="Loading your accounts" />
+    }
+    @case ('error') {
+      <app-error-message message="We couldn't load your accounts." />
+      <div>
+        <button type="button" class="btn btn--secondary" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('loaded') {
+      @if (result.state === 'unknown') {
+        <div>
+          <button type="button" class="btn btn--secondary refresh" (click)="load()">
+            Refresh balances
+          </button>
+        </div>
+      }
+      @if (eligible().length === 0) {
+        <app-empty-state title="No eligible accounts" [description]="noApprovedAccount" />
+        <a [routerLink]="routes.accounts">Go to My Accounts</a>
+      } @else {
+        @if (requestedProblem(); as problem) {
+          <p class="alert alert--info requested-problem">{{ problem }}</p>
+        }
+        <form class="card form" novalidate (submit)="review($event)">
+          <div class="card__body stack">
+            <div class="form-field">
+              <label class="form-label" for="tx-account">Account</label>
+              <select
+                class="form-control"
+                id="tx-account"
+                aria-describedby="tx-balance tx-account-errors"
+                [attr.aria-invalid]="showErrors() && accountErrors().length ? 'true' : null"
+                [disabled]="saving()"
+                (change)="chooseAccount($event)"
+              >
+                <option value="" [selected]="!selected()">Choose an account</option>
+                @for (account of eligible(); track account.id) {
+                  <option [value]="account.id" [selected]="account.id === selectedId()">
+                    Account {{ account.id }} ·
+                    {{ account.type === 'JOINT' ? 'Joint' : 'Individual' }} ·
+                    {{ formatBalance(account.balanceCents) }}
+                  </option>
+                }
+              </select>
+              <p class="form-hint balance" id="tx-balance" aria-live="polite">
+                @if (selected(); as account) {
+                  Current balance: <strong>{{ formatBalance(account.balanceCents) }}</strong>
+                }
+              </p>
+              <app-form-error
+                messageId="tx-account-errors"
+                [clientMessages]="accountErrors()"
+                [show]="showErrors()"
+              />
+            </div>
+
+            <div class="form-field">
+              <label class="form-label" for="tx-amount">Amount</label>
+              <p class="form-hint" id="tx-amount-hint">In US dollars, up to two decimal places.</p>
+              <div class="input-group">
+                <span class="input-group__prefix" aria-hidden="true">$</span>
+                <input
+                  class="form-control"
+                  id="tx-amount"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="0.00"
+                  aria-describedby="tx-amount-hint tx-amount-errors"
+                  [attr.aria-invalid]="showErrors() && amountErrors().length ? 'true' : null"
+                  [value]="amountText()"
+                  [disabled]="saving()"
+                  (input)="typeAmount($event)"
+                />
+              </div>
+              <app-form-error
+                messageId="tx-amount-errors"
+                [clientMessages]="amountErrors()"
+                [show]="showErrors()"
+              />
+            </div>
+          </div>
+          <footer class="card__footer form-actions">
+            <a class="btn btn--ghost" [routerLink]="routes.accounts">Cancel</a>
+            <button type="submit" class="btn btn--primary" [disabled]="saving()">
+              {{ saving() ? 'Processing…' : 'Review ' + text.noun }}
+            </button>
+          </footer>
+        </form>
+        @if (saving()) {
+          <app-loading-spinner [label]="'Processing your ' + text.noun" size="small" />
+        }
+      }
+    }
+  }
+
+  <app-confirmation-dialog
+    [open]="result.state === 'confirm'"
+    [title]="'Confirm ' + text.noun"
+    [message]="confirmation()"
+    [confirmLabel]="text.label"
+    (cancelled)="cancel()"
+    (confirmed)="confirm()"
+  />
+</div>

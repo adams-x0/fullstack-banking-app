@@ -135,6 +135,8 @@ describe('CustomerQuickActions', () => {
 
   it('keeps unfinished financial destinations disabled even when eligible', () => {
     const { root, fixture } = setup(summarizeAccounts([account()]));
+    fixture.componentRef.setInput('availableTransactions', []);
+    fixture.detectChanges();
     expect(root.querySelectorAll('.actions a')).toHaveLength(0);
     expect(root.querySelectorAll('[aria-describedby="transactions-unavailable"]')).toHaveLength(3);
     expect(root.querySelector('#transactions-unavailable')?.textContent).toContain('not available');
@@ -144,6 +146,13 @@ describe('CustomerQuickActions', () => {
     expect(root.querySelector('.actions a')?.getAttribute('href')).toBe(
       '/customer/transactions/deposit',
     );
+  });
+
+  it('links to the finished deposit and withdraw pages by default, but not to transfer yet', () => {
+    const { root } = setup(summarizeAccounts([account()]));
+    const hrefs = Array.from(root.querySelectorAll('.actions a'), (a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/customer/transactions/deposit', '/customer/transactions/withdraw']);
+    expect(root.querySelectorAll('[aria-describedby="transactions-unavailable"]')).toHaveLength(1);
   });
 
   it('offers implemented deposit, withdraw and transfer links once one account is approved', async () => {

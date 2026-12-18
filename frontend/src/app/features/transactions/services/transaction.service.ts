@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, throwError } from 'rxjs';
+import { HANDLE_ERROR_INLINE } from '../../../core/interceptors/error.interceptor';
 import { ApiError } from '../../../core/models/api-error.model';
 import { toAccount, type Account } from '../../accounts/models/account.model';
 import type { AccountResponse } from '../../accounts/models/account-response.model';
@@ -8,6 +9,7 @@ import type {
   AmountInput,
   AmountRequest,
   TransferInput,
+  TransactionOptions,
   TransferRequest,
 } from '../models/transaction.model';
 import {
@@ -28,7 +30,8 @@ const ACCOUNTS_URL = '/api/accounts';
  * - **Sends once:** each call sends exactly one request when subscribed, and nothing is ever
  *   retried. A repeated request could move money twice. Subscribe once per user action.
  * - **CSRF and errors** come from the shared interceptors: csrfInterceptor adds the token,
- *   errorInterceptor turns failures into an ApiError and shows the banner. Use
+ *   errorInterceptor turns failures into an ApiError and shows the banner (or not, with
+ *   `{ handleErrorInline: true }` when the page shows the error itself). Use
  *   isOutcomeUnknown(error) to tell "refused" (nothing changed) from "unknown" (check first).
  * - **Returns** the updated account as an Account (for a transfer, the source account).
  *   The backend decides ownership, status, funds and limits.
@@ -38,25 +41,31 @@ export class TransactionService {
   private readonly http = inject(HttpClient);
 
   /** POST /api/accounts/{id}/deposit with { amount }. */
-  deposit(input: AmountInput): Observable<Account> {
-    return this.sendAmount('deposit', input);
+  deposit(input: AmountInput, options?: TransactionOptions): Observable<Account> {
+    return this.sendAmount('deposit', input, options);
   }
 
   /** POST /api/accounts/{id}/withdraw with { amount }. */
-  withdraw(input: AmountInput): Observable<Account> {
-    return this.sendAmount('withdraw', input);
+  withdraw(input: AmountInput, options?: TransactionOptions): Observable<Account> {
+    return this.sendAmount('withdraw', input, options);
   }
 
   /** POST /api/accounts/transfer with { sourceAccountId, destinationAccountId, amount }. */
-  transfer(input: TransferInput): Observable<Account> {
+  transfer(input: TransferInput, options?: TransactionOptions): Observable<Account> {
     const body = buildTransferRequest(input);
     if (!body.valid) return rejected(body.message);
     return this.http
-      .post<AccountResponse>(`${ACCOUNTS_URL}/transfer`, body.value satisfies TransferRequest)
+      .post<AccountResponse>(`${ACCOUNTS_URL}/transfer`, body.value satisfies TransferRequest, {
+        context: errorContext(options),
+      })
       .pipe(map((response) => readAccount(response, String(body.value.sourceAccountId))));
   }
 
-  private sendAmount(operation: 'deposit' | 'withdraw', input: AmountInput): Observable<Account> {
+  private sendAmount(
+    operation: 'deposit' | 'withdraw',
+    input: AmountInput,
+    options?: TransactionOptions,
+  ): Observable<Account> {
     const accountId = validateAccountId(input.accountId);
     if (!accountId.valid) return rejected(accountId.message);
     const body = buildAmountRequest(input.amountCents);
@@ -65,9 +74,14 @@ export class TransactionService {
       .post<AccountResponse>(
         `${ACCOUNTS_URL}/${accountId.value}/${operation}`,
         body.value satisfies AmountRequest,
+        { context: errorContext(options) },
       )
       .pipe(map((response) => readAccount(response, String(accountId.value))));
   }
+}
+
+function errorContext(options?: TransactionOptions): HttpContext {
+  return new HttpContext().set(HANDLE_ERROR_INLINE, options?.handleErrorInline ?? false);
 }
 
 function rejected(message: string): Observable<never> {

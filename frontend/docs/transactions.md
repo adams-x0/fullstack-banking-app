@@ -1,6 +1,6 @@
 # Transactions (service and validation)
 
-`features/transactions/` holds the service, request models and checks for deposits, withdrawals and transfers. The pages that use them come later (BANK-55 deposit and withdraw, BANK-56 transfer). The checks are role-neutral so the admin workflows can reuse them.
+`features/transactions/` holds the service, request models and checks for deposits, withdrawals and transfers. The deposit and withdrawal page (BANK-55) uses them; the transfer page (BANK-56) comes later. The checks are role-neutral so the admin workflows can reuse them.
 
 ## Files
 
@@ -9,6 +9,8 @@
 | `models/transaction.model.ts` | `AmountRequest`, `TransferRequest` (the JSON bodies), `AmountInput`, `TransferInput` (what pages pass in), `Validation<T>` |
 | `utils/transaction-validation.utils.ts` | `parseAmount`, `validateAmountCents`, `toApiAmount`, `validateAccountId`, `buildAmountRequest`, `buildTransferRequest`, `isOutcomeUnknown`, `MAX_AMOUNT_CENTS`, `TRANSACTION_MESSAGES` |
 | `services/transaction.service.ts` | `TransactionService`: `deposit()`, `withdraw()`, `transfer()` for the signed-in customer |
+| `views/account-transaction/` | `AccountTransaction`: the deposit and withdrawal page |
+| `transactions.routes.ts` | `customerTransactionsRoutes` (customer) and `transactionsRoutes` (admin placeholders) |
 
 ## Backend endpoints
 
@@ -73,3 +75,21 @@ submit(text: string, accountId: string) {
 ## Known limits
 
 - Every backend refusal arrives with the same code, `BAD_REQUEST`, so the page cannot tell "insufficient funds" from "account not approved". Distinct codes (e.g. `INSUFFICIENT_FUNDS`) would need a backend change agreed with the team.
+
+## Deposit and withdrawal page
+
+`/customer/transactions/deposit` and `/customer/transactions/withdraw` open the same component, `AccountTransaction`; the route's `data: { operation }` picks the words and the service call. Both routes sit behind the customer guards. Deposit and Withdraw are switched on in `CUSTOMER_DESTINATIONS`, so the dashboard, sidebar, account list and account details link to them.
+
+1. **Accounts:** loads `GET /api/accounts` and offers only accounts that allow the action (`getEligibleAccounts`: `APPROVED` with accepted ownership). `?accountId=1001` (from the account pages) preselects that account if it is eligible; otherwise the page says it can't be used, without saying whether it exists. A single eligible account is selected automatically. No eligible account: "No eligible accounts" with a link to My Accounts.
+2. **Form:** shows the selected account's current balance. The amount uses `parseAmount`. When the balance is known, a withdrawal above it ("Insufficient funds…") and a deposit past the maximum balance are blocked. An unknown balance is left to the backend. Errors appear after the first submit, linked with `aria-describedby` / `aria-invalid`.
+3. **Confirmation:** "Review deposit" opens `ConfirmationDialog` ("Deposit $25.00 to account 1001? Current balance: …"). Cancel sends nothing and keeps the amount.
+4. **Sending:** one call with `{ handleErrorInline: true }`, so the page shows the error instead of the shared banner. The form is disabled ("Processing…") until the answer arrives; a second click does nothing.
+
+| Answer | Page shows |
+| --- | --- |
+| success | "$25.00 deposited to account 1001. New balance: $7,525.00." The balance on the page is replaced with the server's answer, the amount is cleared, and "View account" links to the details. |
+| 400 | "The bank did not accept this deposit… Nothing was deposited." |
+| 404 | "This account isn't available… Nothing was deposited." |
+| other refusals (e.g. 403) | the safe message from `errorInterceptor` |
+| no connection, 5xx, unreadable success | "We couldn't confirm whether your deposit went through…" and a **Refresh balances** button. It reloads the accounts only; the transaction is never resent. |
+
