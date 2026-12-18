@@ -1,0 +1,84 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { map, Observable, throwError } from 'rxjs';
+import { ApiError } from '../../../core/models/api-error.model';
+import { toAccount, type Account } from '../../accounts/models/account.model';
+import type { AccountResponse } from '../../accounts/models/account-response.model';
+import type {
+  AmountInput,
+  AmountRequest,
+  TransferInput,
+  TransferRequest,
+} from '../models/transaction.model';
+import {
+  buildAmountRequest,
+  buildTransferRequest,
+  TRANSACTION_MESSAGES,
+  validateAccountId,
+} from '../utils/transaction-validation.utils';
+
+/** The customer endpoints. Admins have their own under /api/v1/bank, which this service never uses. */
+const ACCOUNTS_URL = '/api/accounts';
+
+/**
+ * Sends the signed-in customer's deposits, withdrawals and transfers to Spring Boot.
+ *
+ * - **Checks first:** an invalid account ID, amount or same-account transfer fails with an
+ *   ApiError (status 400) and nothing is sent.
+ * - **Sends once:** each call sends exactly one request when subscribed, and nothing is ever
+ *   retried. A repeated request could move money twice. Subscribe once per user action.
+ * - **CSRF and errors** come from the shared interceptors: csrfInterceptor adds the token,
+ *   errorInterceptor turns failures into an ApiError and shows the banner. Use
+ *   isOutcomeUnknown(error) to tell "refused" (nothing changed) from "unknown" (check first).
+ * - **Returns** the updated account as an Account (for a transfer, the source account).
+ *   The backend decides ownership, status, funds and limits.
+ */
+@Injectable({ providedIn: 'root' })
+export class TransactionService {
+  private readonly http = inject(HttpClient);
+
+  /** POST /api/accounts/{id}/deposit with { amount }. */
+  deposit(input: AmountInput): Observable<Account> {
+    return this.sendAmount('deposit', input);
+  }
+
+  /** POST /api/accounts/{id}/withdraw with { amount }. */
+  withdraw(input: AmountInput): Observable<Account> {
+    return this.sendAmount('withdraw', input);
+  }
+
+  /** POST /api/accounts/transfer with { sourceAccountId, destinationAccountId, amount }. */
+  transfer(input: TransferInput): Observable<Account> {
+    const body = buildTransferRequest(input);
+    if (!body.valid) return rejected(body.message);
+    return this.http
+      .post<AccountResponse>(`${ACCOUNTS_URL}/transfer`, body.value satisfies TransferRequest)
+      .pipe(map((response) => readAccount(response, String(body.value.sourceAccountId))));
+  }
+
+  private sendAmount(operation: 'deposit' | 'withdraw', input: AmountInput): Observable<Account> {
+    const accountId = validateAccountId(input.accountId);
+    if (!accountId.valid) return rejected(accountId.message);
+    const body = buildAmountRequest(input.amountCents);
+    if (!body.valid) return rejected(body.message);
+    return this.http
+      .post<AccountResponse>(
+        `${ACCOUNTS_URL}/${accountId.value}/${operation}`,
+        body.value satisfies AmountRequest,
+      )
+      .pipe(map((response) => readAccount(response, String(accountId.value))));
+  }
+}
+
+function rejected(message: string): Observable<never> {
+  return throwError(() => new ApiError(400, 'BAD_REQUEST', message));
+}
+
+// The request succeeded, so the money may have moved even if the answer can't be read.
+function readAccount(response: AccountResponse, expectedId: string): Account {
+  const account = toAccount(response);
+  if (account === null || account.id !== expectedId) {
+    throw new ApiError(502, 'INVALID_RESPONSE', TRANSACTION_MESSAGES.invalidResponse);
+  }
+  return account;
+}
