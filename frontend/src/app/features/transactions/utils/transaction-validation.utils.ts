@@ -138,6 +138,10 @@ export function buildTransferRequest(input: TransferInput): Validation<TransferR
 /**
  * True when a money request failed in a way that says nothing about whether the money moved:
  * no response at all (status 0), a server error (5xx), or a success we could not read.
+ * "A success we could not read" covers two cases: our own INVALID_RESPONSE (the JSON was
+ * read but isn't the expected account), and any 2xx error, which is what Angular reports
+ * when the server answered 200 but the body was not valid JSON (errorInterceptor keeps
+ * the 200 status). The server accepted the request, so the money may have moved.
  * The page should tell the user to check the account before submitting again, and must
  * never resend the request on its own.
  *
@@ -146,6 +150,9 @@ export function buildTransferRequest(input: TransferInput): Validation<TransferR
 export function isOutcomeUnknown(error: unknown): boolean {
   return (
     error instanceof ApiError &&
-    (error.status === 0 || error.status >= 500 || error.code === 'INVALID_RESPONSE')
+    (error.status === 0 ||
+      (error.status >= 200 && error.status < 300) ||
+      error.status >= 500 ||
+      error.code === 'INVALID_RESPONSE')
   );
 }
