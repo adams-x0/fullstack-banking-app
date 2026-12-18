@@ -38,9 +38,9 @@ Account loading uses LoadingSpinner. Empty results show zero totals, EmptyState 
 ### Connecting a completed destination
 
 1. Replace the corresponding placeholder in the feature route array. Check direct navigation and refresh with the customer guards enabled. Customer transaction routes now have their own array (`customerTransactionsRoutes`), so customer-only views stay out of the admin area.
-2. Add the matching value to the appropriate list in `CUSTOMER_DESTINATIONS` in `core/constants/customer-destinations.ts`. The default lists are empty. The dashboard, sidebar and account views share this configuration. Tests can supply a subset independently.
+2. Add the matching value to the appropriate list in `CUSTOMER_DESTINATIONS` in `core/constants/customer-destinations.ts`. Deposit and Withdraw are enabled. The application list is empty. The dashboard, sidebar and account views share this configuration. Tests can supply a subset independently.
 3. Application links work even if account retrieval fails. Financial links additionally require BANK-46 eligibility. Dashboard links omit `accountId` so the destination must provide account selection. Card links pass the ID as a hint. Recheck it against accessible eligible accounts.
-4. After a confirmed submission or transaction, navigate back to the dashboard, tracker or affected account. Each mounted view reads current server data once. Avoid a separate pre-navigation read. If a future workflow stays on its own page, refresh its affected data there. Never resubmit a failed operation automatically.
+4. After a confirmed deposit or withdrawal, the form displays the returned balance and offers View account and Back to dashboard. The dashboard reloads accounts and invitations once on return. Each mounted view reads current server data once. Avoid a separate pre-navigation read. If a future workflow stays on its own page, refresh its affected data there. Never resubmit a failed operation automatically.
 5. Verify the actual successful operation and updated balances or statuses before closing the dependency. Navigation tests with configured destinations only establish the link contract.
 
 ### Application status

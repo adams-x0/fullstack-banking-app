@@ -80,16 +80,17 @@ submit(text: string, accountId: string) {
 
 `/customer/transactions/deposit` and `/customer/transactions/withdraw` open the same component, `AccountTransaction`; the route's `data: { operation }` picks the words and the service call. Both routes sit behind the customer guards. Deposit and Withdraw are switched on in `CUSTOMER_DESTINATIONS`, so the dashboard, sidebar, account list and account details link to them.
 
-1. **Accounts:** loads `GET /api/accounts` and offers only accounts that allow the action (`getEligibleAccounts`: `APPROVED` with accepted ownership). `?accountId=1001` (from the account pages) preselects that account if it is eligible; otherwise the page says it can't be used, without saying whether it exists. A single eligible account is selected automatically. No eligible account: "No eligible accounts" with a link to My Accounts.
+1. **Accounts:** loads `GET /api/accounts` and offers only accounts that allow the action (`getEligibleAccounts`: `APPROVED` with accepted ownership). `?accountId=1001` (from the account pages) preselects that account if it is eligible; otherwise the page says it can't be used, without saying whether it exists. A single eligible account is selected automatically only when the link omits the ID. Changing the ID on an open form resets the draft and checks the new ID against eligible accounts. No eligible account: "No eligible accounts" with a link to My Accounts.
 2. **Form:** shows the selected account's current balance. The amount uses `parseAmount`. When the balance is known, a withdrawal above it ("Insufficient funds…") and a deposit past the maximum balance are blocked. An unknown balance is left to the backend. Errors appear after the first submit, linked with `aria-describedby` / `aria-invalid`.
 3. **Confirmation:** "Review deposit" opens `ConfirmationDialog` ("Deposit $25.00 to account 1001? Current balance: …"). Cancel sends nothing and keeps the amount.
 4. **Sending:** one call with `{ handleErrorInline: true }`, so the page shows the error instead of the shared banner. The form is disabled ("Processing…") until the answer arrives; a second click does nothing.
 
 | Answer | Page shows |
 | --- | --- |
-| success | "$25.00 deposited to account 1001. New balance: $7,525.00." The balance on the page is replaced with the server's answer, the amount is cleared, and "View account" links to the details. |
+| success | "$25.00 deposited to account 1001. New balance: $7,525.00." The balance on the page is replaced with the server's answer, the amount is cleared, and the customer can open account details or return to a freshly loaded dashboard. |
 | 400 | "The bank did not accept this deposit… Nothing was deposited." |
 | 404 | "This account isn't available… Nothing was deposited." |
 | other refusals (e.g. 403) | the safe message from `errorInterceptor` |
-| no connection, 5xx, unreadable success | "We couldn't confirm whether your deposit went through…" and a **Refresh balances** button. It reloads the accounts only; the transaction is never resent. |
+| no connection, 5xx, unreadable success | "We couldn't confirm whether your deposit went through…" and a **Refresh balances** button. Review remains disabled until a successful balance refresh clears the amount. Refresh only reads accounts. No write is replayed. |
 
+A successful response must identify the expected approved account and include a usable balance. A session change clears the previous customer's form and disconnects outstanding requests. Leaving the page cannot reverse a transaction already received by the server. Check the account before submitting again if the outcome is uncertain.

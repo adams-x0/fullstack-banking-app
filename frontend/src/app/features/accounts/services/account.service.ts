@@ -33,13 +33,18 @@ export class AccountService {
   /** GET /api/accounts: every account the signed-in customer owns. */
   getAccounts(): Observable<Account[]> {
     return this.forCurrentSession(this.http.get<AccountResponse[]>(ACCOUNTS_URL)).pipe(
-      map((responses) =>
-        uniqueAccounts(
-          (Array.isArray(responses) ? responses : [])
-            .map(toAccount)
-            .filter((account): account is Account => account !== null),
-        ),
-      ),
+      map((responses) => {
+        if (!Array.isArray(responses)) {
+          throw new ApiError(502, 'INVALID_RESPONSE', 'The account list could not be read.');
+        }
+        const accounts = responses
+          .map(toAccount)
+          .filter((account): account is Account => account !== null);
+        if (responses.length && !accounts.length) {
+          throw new ApiError(502, 'INVALID_RESPONSE', 'The account list could not be read.');
+        }
+        return uniqueAccounts(accounts);
+      }),
       tap((accounts) => this.updateEligibility(accounts)),
     );
   }

@@ -74,7 +74,7 @@ ngOnInit() {
 - Customer routes run under the authentication and customer guards. The tracker is read-only. New application links require a working form in the [destination configuration](customer-dashboard.md#connecting-a-completed-destination).
 - AccountService maps each accessible ID once, keeping the last row. A details response must match the requested ID. The service discards late data when the session identity changes, including a new login by the same customer.
 - The sidebar uses eligible action names from the current session's latest account read. It makes no extra account requests. Loading, failure or a session change removes those shortcuts. A details read evaluates only the selected account. Account-specific financial links disappear while refreshing.
-- BANK-55 and BANK-56 are pending. The list and details views omit those links until the respective routes have working views.
+- BANK-55 enables Deposit and Withdraw for approved accounts. Transfer stays hidden until BANK-56 supplies the view. An unreadable account collection shows a load error. Only a successful empty array represents no accounts.
 
 
 ## Account details page

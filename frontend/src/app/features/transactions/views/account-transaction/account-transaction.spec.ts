@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject, type Observable } from 'rxjs';
+import { SessionService } from '../../../../core/services/session.service';
 import { ApiError } from '../../../../core/models/api-error.model';
 import type { Account } from '../../../accounts/models/account.model';
 import { AccountService } from '../../../accounts/services/account.service';
@@ -65,6 +66,7 @@ describe('AccountTransaction', () => {
         { provide: TransactionService, useValue: { deposit, withdraw } },
       ],
     });
+    TestBed.inject(SessionService).setUser({ userId: 7, role: 'CUSTOMER', username: 'sam' });
     const harness = await RouterTestingHarness.create(url);
     const root = harness.routeNativeElement!;
 
@@ -82,6 +84,7 @@ describe('AccountTransaction', () => {
       root.querySelector<T>(selector);
     return {
       root,
+      harness,
       $,
       render,
       loadAccounts(accounts: Account[] = ACCOUNTS) {
@@ -173,6 +176,26 @@ describe('AccountTransaction', () => {
         );
       },
     );
+
+    it('does not substitute a different account for an ineligible ID', async () => {
+      const page = await setup('/customer/transactions/deposit?accountId=1003');
+      page.loadAccounts([ACCOUNTS[0], ACCOUNTS[2]]);
+      expect(page.selected()).toBe('');
+      expect(page.$('.requested-problem')).toBeTruthy();
+    });
+
+    it('changes accounts on a reused route and drops the previous confirmation', async () => {
+      const page = await setup('/customer/transactions/withdraw?accountId=1001');
+      page.loadAccounts();
+      page.type('10');
+      page.review();
+      await page.harness.navigateByUrl('/customer/transactions/withdraw?accountId=1002');
+      expect(page.selected()).toBe('1002');
+      expect(page.dialogOpen()).toBe(false);
+      expect(page.$<HTMLInputElement>('#tx-amount')!.value).toBe('');
+      expect(getAccounts).toHaveBeenCalledTimes(1);
+      expect(withdraw).not.toHaveBeenCalled();
+    });
 
     it('selects the only eligible account automatically', async () => {
       const page = await setup();
@@ -321,6 +344,51 @@ describe('AccountTransaction', () => {
   });
 
   describe('results', () => {
+    it('discards late results and loaded accounts when the customer changes', async () => {
+      const page = await setup();
+      page.loadAccounts([ACCOUNTS[0]]);
+      page.type('10');
+      page.review();
+      page.confirm();
+      TestBed.inject(SessionService).setUser({ userId: 8, username: 'lee', role: 'CUSTOMER' });
+      page.render();
+      expect(sends[0].observed).toBe(false);
+      page.answer(account());
+      expect(page.$('app-success-message')).toBeNull();
+      expect(page.text()).not.toContain('1001');
+      page.loadAccounts([]);
+      expect(page.text()).toContain('No eligible accounts');
+    });
+
+    it('retains the confirmed account on a pending write when the route changes', async () => {
+      const page = await setup('/customer/transactions/deposit?accountId=1001');
+      page.loadAccounts();
+      page.type('10');
+      page.review();
+      page.confirm();
+      await page.harness.navigateByUrl('/customer/transactions/deposit?accountId=1002');
+      expect(page.selected()).toBe('1001');
+      page.answer(account());
+      expect(page.selected()).toBe('1002');
+      expect(page.$('app-success-message')?.textContent).toContain('account 1001');
+      expect(deposit).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the last receipt when starting another operation', async () => {
+      const page = await setup();
+      page.loadAccounts([ACCOUNTS[0]]);
+      page.type('10');
+      page.review();
+      page.confirm();
+      page.answer(account());
+      page.type('5');
+      expect(page.$('app-success-message')).toBeNull();
+      page.review();
+      page.cancel();
+      expect(page.$('app-success-message')).toBeNull();
+      expect(deposit).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the verified result and refreshes the balance from the answer', async () => {
       const page = await setup('/customer/transactions/deposit?accountId=1001');
       page.loadAccounts();
@@ -390,6 +458,9 @@ describe('AccountTransaction', () => {
         );
         expect(deposit).toHaveBeenCalledTimes(1);
 
+        page.review();
+        expect(page.dialogOpen()).toBe(false);
+        expect(page.$<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
         page.$<HTMLButtonElement>('button.refresh')!.click();
         page.render();
         expect(getAccounts).toHaveBeenCalledTimes(2);

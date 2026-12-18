@@ -101,6 +101,20 @@ describe('CustomerDashboard', () => {
     ).toBeTruthy();
   });
 
+  it.each([{}, [{ accountId: 0 }]])(
+    'does not present an unreadable account list as an empty balance (%j)',
+    async (body) => {
+      const fixture = TestBed.createComponent(CustomerDashboard);
+      fixture.detectChanges();
+      http.expectOne('/api/accounts').flush(body);
+      http.expectOne(invitationsUrl).flush([]);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.textContent).toContain('Account summary unavailable');
+      expect(fixture.nativeElement.textContent).not.toContain('No accounts yet');
+      expect(fixture.nativeElement.querySelector('a[href*="/transactions/"]')).toBeNull();
+    },
+  );
+
   it('keeps the profile and actions through loading, failure and retry', async () => {
     const fixture = TestBed.createComponent(CustomerDashboard);
     fixture.detectChanges();

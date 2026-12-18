@@ -9,7 +9,10 @@
   @switch (result.state) {
     @case ('success') {
       <app-success-message [title]="text.label + ' complete'" [message]="result.message" />
-      <a class="account-link" [routerLink]="[routes.accounts, result.accountId]">View account</a>
+      <div class="cluster">
+        <a class="account-link" [routerLink]="[routes.accounts, result.accountId]">View account</a>
+        <a [routerLink]="routes.dashboard">Back to dashboard</a>
+      </div>
     }
     @case ('refused') {
       <app-error-message [title]="text.label + ' not completed'" [message]="result.message" />
@@ -104,8 +107,14 @@
             </div>
           </div>
           <footer class="card__footer form-actions">
-            <a class="btn btn--ghost" [routerLink]="routes.accounts">Cancel</a>
-            <button type="submit" class="btn btn--primary" [disabled]="saving()">
+            @if (!saving()) {
+              <a class="btn btn--ghost" [routerLink]="routes.accounts">Cancel</a>
+            }
+            <button
+              type="submit"
+              class="btn btn--primary"
+              [disabled]="saving() || result.state === 'unknown'"
+            >
               {{ saving() ? 'Processing…' : 'Review ' + text.noun }}
             </button>
           </footer>

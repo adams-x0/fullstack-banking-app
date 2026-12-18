@@ -241,6 +241,9 @@ describe('TransactionService', () => {
 
     it.each([
       ['an unreadable body', {}],
+      ['a missing balance', response({balance:null})],
+      ['an ineligible account', response({status:'PENDING'})],
+      ['a negative balance', response({balance:-5})],
       ['a different account', response({ accountId: 9999 })],
     ])('treats a success with %s as an unknown outcome, not as success', (_label, body) => {
       const outcome = run(service.deposit({ accountId: '1001', amountCents: 100 }));

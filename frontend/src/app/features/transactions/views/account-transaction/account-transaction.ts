@@ -1,8 +1,9 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import type { Subscription } from 'rxjs';
+import { distinctUntilChanged, map, type Subscription } from 'rxjs';
 import { APP_ROUTES } from '../../../../core/constants/app-routes';
+import { SessionService } from '../../../../core/services/session.service';
 import { ApiError } from '../../../../core/models/api-error.model';
 import { ConfirmationDialog } from '../../../../shared/components/confirmation-dialog/confirmation-dialog';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
@@ -85,6 +86,7 @@ type Submission =
   styleUrl: './account-transaction.css',
 })
 export class AccountTransaction {
+  private readonly session = inject(SessionService);
   private readonly accountService = inject(AccountService);
   private readonly transactions = inject(TransactionService);
   private readonly destroyRef = inject(DestroyRef);
@@ -98,7 +100,7 @@ export class AccountTransaction {
   protected readonly noApprovedAccount = ACTION_UNAVAILABLE_MESSAGES.noApprovedAccount;
 
   /** The account named in the link (?accountId=), only a suggestion: it is re-checked below. */
-  private readonly requestedId = this.route.snapshot.queryParamMap.get('accountId');
+  private readonly requestedId = signal<string | null>(null);
 
   protected readonly loadState = signal<LoadState>('loading');
   private readonly accounts = signal<Account[]>([]);
@@ -139,7 +141,7 @@ export class AccountTransaction {
 
   /** Explains why the account from the link isn't selected, without saying whether it exists. */
   protected readonly requestedProblem = computed(() => {
-    const id = this.requestedId;
+    const id = this.requestedId();
     if (id === null || this.loadState() !== 'loaded') return null;
     if (this.eligible().some((account) => account.id === id)) return null;
     const which = /^[1-9]\d{0,18}$/.test(id) ? `Account ${id}` : 'The account in the link';
@@ -156,10 +158,51 @@ export class AccountTransaction {
     );
   });
 
+  private formCustomer = this.session.user();
   private loading?: Subscription;
+  private pending?: Subscription;
 
   constructor() {
-    this.load();
+    // Angular reuses this component when only the query string changes.
+    this.route.queryParamMap
+      .pipe(
+        map((params) => params.get('accountId')),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((id) => {
+        this.requestedId.set(id);
+        if (this.saving()) return;
+        if (this.submission().state === 'unknown') {
+          this.selectedId.set('');
+          this.load();
+          return;
+        }
+        this.resetForm();
+        this.selectDefault();
+      });
+
+    effect((onCleanup) => {
+      const customer = this.session.user();
+      onCleanup(() => {
+        this.loading?.unsubscribe();
+        this.pending?.unsubscribe();
+      });
+      untracked(() => {
+        this.formCustomer = customer;
+        this.accounts.set([]);
+        this.resetForm();
+        this.loadState.set('loading');
+        if (customer?.role === 'CUSTOMER') this.load();
+      });
+    });
+  }
+
+  private resetForm() {
+    this.submission.set({ state: 'idle' });
+    this.selectedId.set('');
+    this.amountText.set('');
+    this.showErrors.set(false);
   }
 
   /** (Re)loads the accounts and balances. Never sends a transaction. */
@@ -167,11 +210,18 @@ export class AccountTransaction {
     if (this.saving()) return;
     this.loading?.unsubscribe();
     this.loadState.set('loading');
+    const customer = this.session.user();
     this.loading = this.accountService
       .getAccounts()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (accounts) => {
+          if (this.session.user() !== customer) return;
+          if (this.submission().state === 'unknown') {
+            this.submission.set({ state: 'idle' });
+            this.amountText.set('');
+            this.showErrors.set(false);
+          }
           this.accounts.set(accounts);
           this.loadState.set('loaded');
           this.selectDefault();
@@ -184,17 +234,26 @@ export class AccountTransaction {
   }
 
   protected chooseAccount(event: Event) {
+    this.clearPreviousResult();
     this.selectedId.set((event.target as HTMLSelectElement).value);
   }
 
   protected typeAmount(event: Event) {
+    this.clearPreviousResult();
     this.amountText.set((event.target as HTMLInputElement).value);
+  }
+
+  private clearPreviousResult() {
+    const state = this.submission().state;
+    if (state === 'success' || state === 'refused') this.submission.set({ state: 'idle' });
   }
 
   /** First step: check the form, then ask for confirmation. Sends nothing. */
   protected review(event: Event) {
     event.preventDefault();
-    if (this.saving() || this.loadState() !== 'loaded') return;
+    if (this.saving() || this.submission().state === 'unknown' || this.loadState() !== 'loaded')
+      return;
+    this.clearPreviousResult();
     this.showErrors.set(true);
     const account = this.selected();
     const amount = this.amount();
@@ -214,7 +273,13 @@ export class AccountTransaction {
   /** Second step: the user confirmed. Sends the one request. */
   protected confirm() {
     const request = this.submission();
-    if (request.state !== 'confirm') return;
+    const customer = this.session.user();
+    if (
+      request.state !== 'confirm' ||
+      customer?.role !== 'CUSTOMER' ||
+      customer !== this.formCustomer
+    )
+      return;
     this.submission.set({ state: 'saving' });
 
     const input = { accountId: request.accountId, amountCents: request.amountCents };
@@ -224,14 +289,20 @@ export class AccountTransaction {
         ? this.transactions.deposit(input, options)
         : this.transactions.withdraw(input, options);
 
-    call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const originalLink = this.requestedId();
+    this.pending = call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (account) => {
+        if (this.session.user() !== customer) return;
         // The answer is the server's current record, so it replaces what is shown.
         this.accounts.update((list) =>
           list.map((existing) => (existing.id === account.id ? account : existing)),
         );
         this.amountText.set('');
         this.showErrors.set(false);
+        if (this.requestedId() !== originalLink) {
+          this.selectedId.set('');
+          this.selectDefault();
+        }
         this.submission.set({
           state: 'success',
           accountId: account.id,
@@ -240,7 +311,14 @@ export class AccountTransaction {
             `account ${account.id}. New balance: ${formatBalance(account.balanceCents)}.`,
         });
       },
-      error: (error: unknown) => this.submission.set(this.failure(error)),
+      error: (error: unknown) => {
+        if (this.session.user() !== customer) return;
+        if (this.requestedId() !== originalLink) {
+          this.resetForm();
+          this.selectDefault();
+        }
+        this.submission.set(this.failure(error));
+      },
     });
   }
 
@@ -271,13 +349,13 @@ export class AccountTransaction {
     };
   }
 
-  // Keep the current choice if it is still usable; otherwise the link's account; otherwise
-  // the only account when there is just one.
+  // Never substitute another account for a rejected account ID.
   private selectDefault() {
     const ids = this.eligible().map((account) => account.id);
     if (ids.includes(this.selectedId())) return;
-    if (this.requestedId !== null && ids.includes(this.requestedId)) {
-      this.selectedId.set(this.requestedId);
+    const id = this.requestedId();
+    if (id !== null) {
+      this.selectedId.set(ids.includes(id) ? id : '');
     } else {
       this.selectedId.set(ids.length === 1 ? ids[0] : '');
     }

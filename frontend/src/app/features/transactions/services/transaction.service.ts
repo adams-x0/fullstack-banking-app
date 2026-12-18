@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { map, Observable, throwError } from 'rxjs';
 import { HANDLE_ERROR_INLINE } from '../../../core/interceptors/error.interceptor';
 import { ApiError } from '../../../core/models/api-error.model';
+import { isApprovedAccount } from '../../accounts/utils/account-eligibility.utils';
 import { toAccount, type Account } from '../../accounts/models/account.model';
 import type { AccountResponse } from '../../accounts/models/account-response.model';
 import type {
@@ -13,6 +14,7 @@ import type {
   TransferRequest,
 } from '../models/transaction.model';
 import {
+  MAX_AMOUNT_CENTS,
   buildAmountRequest,
   buildTransferRequest,
   TRANSACTION_MESSAGES,
@@ -91,7 +93,15 @@ function rejected(message: string): Observable<never> {
 // The request succeeded, so the money may have moved even if the answer can't be read.
 function readAccount(response: AccountResponse, expectedId: string): Account {
   const account = toAccount(response);
-  if (account === null || account.id !== expectedId) {
+  if (
+    account === null ||
+    account.id !== expectedId ||
+    !isApprovedAccount(account) ||
+    account.balanceCents === null ||
+    !Number.isSafeInteger(account.balanceCents) ||
+    account.balanceCents < 0 ||
+    account.balanceCents > MAX_AMOUNT_CENTS
+  ) {
     throw new ApiError(502, 'INVALID_RESPONSE', TRANSACTION_MESSAGES.invalidResponse);
   }
   return account;
