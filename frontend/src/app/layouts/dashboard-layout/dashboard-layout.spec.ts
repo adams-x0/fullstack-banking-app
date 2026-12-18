@@ -52,6 +52,28 @@ describe('DashboardLayout', () => {
     TestBed.inject(SessionService).setUser(customer);
   }
 
+  it('hides the dashboard immediately when leaving the document', () => {
+    const fixture = TestBed.createComponent(DashboardLayout);
+    fixture.detectChanges();
+    const dashboard: HTMLElement = fixture.nativeElement;
+
+    window.dispatchEvent(new Event('pagehide'));
+
+    // No additional Angular render should be needed to hide the dashboard.
+    expect(dashboard.style.display).toBe('none');
+  });
+
+  it('leaves the dashboard visible on an ordinary page show', () => {
+    const fixture = TestBed.createComponent(DashboardLayout);
+    fixture.detectChanges();
+    const dashboard: HTMLElement = fixture.nativeElement;
+
+    // An ordinary load also fires pageshow. Only a cached restore needs recovery.
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }));
+
+    expect(dashboard.style.display).toBe('');
+  });
+
   it('renders the shell and moves focus to main without changing the URL', () => {
     setupSignedInShell();
 
