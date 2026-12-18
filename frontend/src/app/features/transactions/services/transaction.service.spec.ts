@@ -227,6 +227,20 @@ describe('TransactionService', () => {
       expect(isOutcomeUnknown(outcome.error)).toBe(true);
     });
 
+    it('marks a 200 whose body cannot be parsed as an unknown outcome and does not retry', () => {
+      const outcome = run(service.deposit({ accountId: '1001', amountCents: 100 }));
+      // Angular reports a 200 with invalid JSON as an error that keeps status 200.
+      expectPost('/api/accounts/1001/deposit').error(new ProgressEvent('error'), {
+        status: 200,
+        statusText: 'OK',
+      });
+      expect(outcome.account).toBeUndefined();
+      expect(outcome.error).toBeInstanceOf(ApiError);
+      expect(outcome.error).toMatchObject({ status: 200 });
+      expect((outcome.error as ApiError).code).not.toBe('INVALID_RESPONSE');
+      expect(isOutcomeUnknown(outcome.error)).toBe(true);
+    });
+
     it.each([
       ['an unreadable body', {}],
       ['a different account', response({ accountId: 9999 })],

@@ -66,6 +66,7 @@ submit(text: string, accountId: string) {
   | server error | 5xx | **true** | it may or may not have happened |
   | no connection | 0 | **true** | it may or may not have happened |
   | success that could not be read | `INVALID_RESPONSE` | **true** | it was probably done |
+  | 200 with a body Angular could not parse | 2xx | **true** | it was probably done |
 
   When the outcome is unknown, tell the user to check the account before submitting again.
 - **No transaction history:** the backend records transactions but has no endpoint to read them yet, so the frontend does not pretend to.
