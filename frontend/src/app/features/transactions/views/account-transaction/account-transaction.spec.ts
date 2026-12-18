@@ -375,6 +375,7 @@ describe('AccountTransaction', () => {
       ['no connection', new ApiError(0, 'UNKNOWN_ERROR', 'x')],
       ['a server error', new ApiError(500, 'DATABASE_ERROR', 'x')],
       ['an unreadable success', new ApiError(502, 'INVALID_RESPONSE', 'x')],
+      ['a 200 with an unreadable body', new ApiError(200, 'UNKNOWN_ERROR', 'x')],
     ])(
       'never treats %s as success: asks the user to check, and never resends',
       async (_label, error) => {
