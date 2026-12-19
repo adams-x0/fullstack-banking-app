@@ -1,0 +1,39 @@
+<div  class="container stack">
+    <header class="page-header mb-0">
+        <h1>Individual application</h1>
+    </header>
+
+    @if (result(); as application) {
+        <!-- Use the ID and status returned by Spring in the confirmation. -->
+        <div class="surface stack" role="status">
+            <h2>Application submitted</h2>
+            <p>Application #{{ application.accountId }}</p>
+            <app-account-status-badge [status]="application.status" />
+            <p>Your application is pending employee review.</p>
+        </div>
+    } @else {
+        <p class="text-muted">
+            Apply for an individual account. Your  application starts as pending employee review.
+        </p>
+
+        @if (errorMessage(); as message) {
+            <app-error-message [message]="message" />
+        }
+
+        <!-- There are no form fields. The customer only confirms submission. -->
+         <form (ngSubmit)="submit()" [attr.aria-busy]="submitting()">
+            <button type="submit" class="btn btn--primary" [disabled]="submitting()">
+                Submit individual application
+            </button>
+         </form>
+
+         @if (submitting()) {
+            <app-loading-spinner label="Submitting individual application" size="small" />
+         }
+    }
+
+    <nav class="cluster" aria-label="Application navigation">
+        <a [routerLink]="routes.applications">View application status</a>
+        <a [routerLink]="routes.dashboard">Back to dashboard</a>
+    </nav>
+</div>
