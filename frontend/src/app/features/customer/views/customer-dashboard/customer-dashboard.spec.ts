@@ -101,6 +101,20 @@ describe('CustomerDashboard', () => {
     ).toBeTruthy();
   });
 
+  it.each([{}, [{ accountId: 0 }]])(
+    'does not present an unreadable account list as an empty balance (%j)',
+    async (body) => {
+      const fixture = TestBed.createComponent(CustomerDashboard);
+      fixture.detectChanges();
+      http.expectOne('/api/accounts').flush(body);
+      http.expectOne(invitationsUrl).flush([]);
+      await fixture.whenStable();
+      expect(fixture.nativeElement.textContent).toContain('Account summary unavailable');
+      expect(fixture.nativeElement.textContent).not.toContain('No accounts yet');
+      expect(fixture.nativeElement.querySelector('a[href*="/transactions/"]')).toBeNull();
+    },
+  );
+
   it('keeps the profile and actions through loading, failure and retry', async () => {
     const fixture = TestBed.createComponent(CustomerDashboard);
     fixture.detectChanges();
@@ -223,7 +237,7 @@ describe('CustomerDashboard', () => {
     },
   );
 
-  it('uses fresh balances and pending rows on return without linking to unfinished views', async () => {
+  it('uses fresh balances and pending rows on return, linking only to finished views', async () => {
     const harness = await RouterTestingHarness.create('/customer/dashboard');
     const root = harness.routeNativeElement!;
     const approved = { ...row, status: 'APPROVED' };
@@ -231,14 +245,18 @@ describe('CustomerDashboard', () => {
     http.expectOne(invitationsUrl).flush([]);
     await harness.fixture.whenStable();
     expect(root.querySelector('.metrics dd')?.textContent).toBe('$50.00');
-    expect(root.querySelectorAll('app-customer-quick-actions a')).toHaveLength(3);
+    // Accounts, applications, invitations, plus the finished deposit and withdraw pages.
+    expect(root.querySelectorAll('app-customer-quick-actions a')).toHaveLength(5);
     for (const url of ['/customer/accounts', '/customer/accounts/42']) {
       await harness.navigateByUrl(url);
       http
         .expectOne(url.replace('/customer', '/api'))
         .flush(url.endsWith('42') ? approved : [approved]);
       await harness.fixture.whenStable();
-      expect(root.querySelector('a[href*="/transactions/"], a[href*="/applications/"]')).toBeNull();
+      expect(root.querySelector('a[href*="/transactions/deposit"]')).not.toBeNull();
+      expect(
+        root.querySelector('a[href*="/transactions/transfer"], a[href*="/applications/"]'),
+      ).toBeNull();
     }
     await harness.navigateByUrl('/customer/dashboard');
     http.expectOne('/api/accounts').flush([

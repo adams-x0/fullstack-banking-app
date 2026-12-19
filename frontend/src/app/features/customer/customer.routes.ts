@@ -29,6 +29,6 @@ export const customerRoutes: Routes = [
   {
     path: 'transactions',
     loadChildren: () =>
-      import('../transactions/transactions.routes').then((m) => m.transactionsRoutes),
+      import('../transactions/transactions.routes').then((m) => m.customerTransactionsRoutes),
   },
 ];
