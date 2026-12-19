@@ -56,6 +56,8 @@ describe('application routes', () => {
     '/customer/accounts/42',
     '/customer/invitations',
     '/customer/applications',
+    '/customer/applications/individual',
+    '/customer/applications/joint',
     '/employee/customers',
     '/admin/transactions/transfer',
   ])('redirects signed-out visitors from %s to sign in', async (url) => {
@@ -156,8 +158,26 @@ describe('prepared dashboard routes in a test-only router', () => {
   });
 
   it.each([
-    ['/customer/applications/individual', 'Individual application'],
-    ['/customer/applications/joint', 'Joint application'],
+    ['/customer/applications/individual', 'app-individual-application', 'Individual application'],
+    ['/customer/applications/joint', 'app-joint-application', 'Joint application'],
+  ])(
+    'renders the application form at %s inside the customer dashboard',
+    async (url, view, heading) => {
+      signInForDashboardRoute(url);
+      const harness = await RouterTestingHarness.create(url);
+
+      expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+      expect(harness.routeNativeElement?.querySelector(`main ${view} h1`)?.textContent).toBe(
+        heading,
+      );
+      expect(TestBed.inject(Router).url).toBe(url);
+
+      // Opening the form must not create an application.
+      TestBed.inject(HttpTestingController).expectNone((request) => request.method === 'POST');
+    },
+  );
+
+  it.each([
     ['/customer/transactions', 'Transactions'],
     ['/customer/transactions/transfer', 'Transfer'],
     ['/employee/customers', 'Customers'],
@@ -254,4 +274,19 @@ describe('session restoration with production routes', () => {
     expect(getCurrentUser).toHaveBeenCalledTimes(1);
     TestBed.inject(HttpTestingController).expectNone('/api/accounts');
   });
+
+  it.each(['/customer/applications/individual', '/customer/applications/joint'])(
+    'blocks an employee from opening customer application route %s',
+    async (url) => {
+      // Seed a valid staff session so the customer role guard makes the decision.
+      const session = TestBed.inject(SessionService);
+      session.setUser({ userId: 12, username: 'staff-test', role: 'EMPLOYEE' });
+
+      const harness = await RouterTestingHarness.create(url);
+
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Access Denied');
+      expect(session.role()).toBe('EMPLOYEE');
+    },
+  );
 });
