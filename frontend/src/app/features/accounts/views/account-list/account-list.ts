@@ -6,7 +6,7 @@ import {
   FINANCIAL_LINKS,
   APPLICATION_LINKS,
 } from '../../../../core/constants/customer-destinations';
-import type { Subscription } from 'rxjs';
+import {switchMap, type Subscription } from 'rxjs';
 import { APP_ROUTES } from '../../../../core/constants/app-routes';
 import { ApiError } from '../../../../core/models/api-error.model';
 import { AccountCard } from '../../../../shared/components/account-card/account-card';
@@ -81,9 +81,9 @@ export class AccountList {
     inject(DestroyRef).onDestroy(() => this.request?.unsubscribe());
   }
 
-  /** Loads the accounts again. Ignored while a request is already running. */
+  /** A user-initiated refresh verifies the shared session before reading accounts. */
   refresh(): void {
-    this.load();
+    this.load(true);
   }
 
   protected resetFilters(): void {
@@ -94,7 +94,7 @@ export class AccountList {
     void this.router.navigateByUrl(this.routes.applications);
   }
 
-  private load(): void {
+  private load(verifySession = false): void {
     if (this.request && !this.request.closed) {
       return;
     }
@@ -102,7 +102,15 @@ export class AccountList {
     this.state.set('loading');
     this.errorMessage.set('');
 
-    this.request = this.accountService.getAccounts().subscribe({
+    // Initial route entry already passes through the session guards. A
+    // manual refresh can happen much later, so verify the active cookie first.
+    const request = verifySession
+      ? this.session.verifyCustomerForAccountRefresh().pipe(
+        switchMap(() => this.accountService.getAccounts()),
+        )
+      : this.accountService.getAccounts();
+
+    this.request = request.subscribe({
       next: (accounts) => {
         received = true;
         this.accounts.set(accounts);
@@ -117,6 +125,7 @@ export class AccountList {
         this.state.set('error');
       },
       complete: () => {
+        // AccountService drops a response if local identity changed.
         // The service drops a response that arrived after the user changed.
         if (!received) {
           this.accounts.set([]);

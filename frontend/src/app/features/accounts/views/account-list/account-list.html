@@ -32,7 +32,7 @@
     </div>
   }
   @default {
-    @if (accounts().length) {
+    @if (!isLoading() && accounts().length) {
       <app-account-filters
         class="filters"
         [(filter)]="criteria"
@@ -66,7 +66,7 @@
       />
     }
 
-    @if (items().length) {
+    @if (!isLoading() && items().length) {
       <ul
         class="grid account-list"
         [class.is-refreshing]="isLoading()"

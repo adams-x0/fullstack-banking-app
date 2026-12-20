@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { CUSTOMER_DESTINATIONS } from '../../../../core/constants/customer-destinations';
 import { FINANCIAL_ACTIONS } from '../../models/account-action.model';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subject, throwError, type Observable } from 'rxjs';
+import { Subject, throwError, type Observable, of } from 'rxjs';
 import { ApiError } from '../../../../core/models/api-error.model';
 import { dashboardLayoutRoutes } from '../../../../layouts/dashboard-layout/dashboard-layout.routes';
 import type { Account } from '../../models/account.model';
@@ -41,10 +41,17 @@ describe('AccountList', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: CUSTOMER_DESTINATIONS, useValue: { applications: [], transactions: FINANCIAL_ACTIONS } },
+        {
+          provide: CUSTOMER_DESTINATIONS,
+          useValue: { applications: [], transactions: FINANCIAL_ACTIONS },
+        },
         { provide: AccountService, useValue: { getAccounts } },
       ],
     });
+    // The view tests mock verification. The BANK-70 integration spec exercises /me.
+    vi.spyOn(TestBed.inject(SessionService), 'verifyCustomerForAccountRefresh').mockReturnValue(
+      of(void 0),
+    );
     const fixture = TestBed.createComponent(AccountList);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
@@ -169,7 +176,7 @@ describe('AccountList', () => {
     expect(root.querySelector('app-error-message')).not.toBeNull();
   });
 
-  it('refreshes, marks old data while refreshing, and ignores duplicate refreshes', () => {
+  it('hides old account data while refreshing and ignores duplicate refreshes', () => {
     const { fixture, root, answer, items } = setup();
     answer([account()]);
     const refresh = root.querySelector<HTMLButtonElement>('.refresh')!;
@@ -181,7 +188,7 @@ describe('AccountList', () => {
     expect(getAccounts).toHaveBeenCalledTimes(2);
     expect(refresh.disabled).toBe(true);
     expect(refresh.textContent?.trim()).toBe('Refreshing…');
-    expect(root.querySelector('.account-list')?.getAttribute('aria-busy')).toBe('true');
+    expect(items()).toHaveLength(0);
     expect(root.querySelector('app-loading-spinner')?.textContent).toContain('Refreshing');
 
     answer([account({ balanceCents: 1 })]);
@@ -286,6 +293,10 @@ describe('AccountList search and filters', () => {
         { provide: AccountService, useValue: { getAccounts } },
       ],
     });
+    // These view tests control account responses directly. Session verification
+    // against the real HTTP chain is covered by the BANK-70 integration test.
+    vi.spyOn(TestBed.inject(SessionService), 'verifyCustomerForAccountRefresh')
+      .mockReturnValue(of(void 0));
     const fixture = TestBed.createComponent(AccountList);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;

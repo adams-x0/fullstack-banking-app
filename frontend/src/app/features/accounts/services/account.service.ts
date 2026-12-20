@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, linkedSignal } from '@angular/core';
 import { FINANCIAL_ACTIONS, type FinancialAction } from '../models/account-action.model';
 import { hasEligibleAccount } from '../utils/account-eligibility.utils';
-import { defer, EMPTY, filter, map, Observable, tap, throwError } from 'rxjs';
+import { defer, EMPTY, filter, map, type Observable, tap, throwError } from 'rxjs';
 import { ApiError } from '../../../core/models/api-error.model';
 import { SessionService } from '../../../core/services/session.service';
 import { toAccount, uniqueAccounts, type Account } from '../models/account.model';
@@ -32,7 +32,11 @@ export class AccountService {
 
   /** GET /api/accounts: every account the signed-in customer owns. */
   getAccounts(): Observable<Account[]> {
-    return this.forCurrentSession(this.http.get<AccountResponse[]>(ACCOUNTS_URL)).pipe(
+    return this.forCurrentSession((expectedUserId) =>
+      this.http.get<AccountResponse[]>(ACCOUNTS_URL, {
+        headers: {'X-Expected-User-Id': expectedUserId },
+      }),
+    ).pipe(
       map((responses) => {
         if (!Array.isArray(responses)) {
           throw new ApiError(502, 'INVALID_RESPONSE', 'The account list could not be read.');
@@ -54,7 +58,11 @@ export class AccountService {
     if (!/^[1-9]\d*$/.test(id)) {
       return throwError(() => new ApiError(400, 'BAD_REQUEST', 'A valid account ID is required.'));
     }
-    return this.forCurrentSession(this.http.get<AccountResponse>(`${ACCOUNTS_URL}/${id}`)).pipe(
+    return this.forCurrentSession((expectedUserId) =>
+      this.http.get<AccountResponse>(`${ACCOUNTS_URL}/${id}`, {
+        headers: {'X-Expected-User-Id': expectedUserId },
+      }),
+    ).pipe(
       map((response) => {
         const account = toAccount(response);
         if (account === null || account.id !== id) {
@@ -71,12 +79,23 @@ export class AccountService {
   }
 
   // A new login has a new identity object even if the user ID is unchanged.
-  private forCurrentSession<T>(request: Observable<T>): Observable<T> {
+  private forCurrentSession<T>(
+    makeRequest: (expectedUserId: string) => Observable<T>,
+    ): Observable<T> {
     const identity = this.session.user();
+
     return defer(() => {
       if (this.session.user() !== identity) return EMPTY;
+
       this.eligible.set([]);
-      return request.pipe(filter(() => this.session.user() === identity));
+
+      // Send the identity the UI expects. Spring compares it with its own
+      // authenticated principal. The header never grants access to an account.
+      const expectedUserId = String(identity?.userId ?? -1);
+
+      return makeRequest(expectedUserId).pipe(
+        // A login or logout in this tab can also make a pending result stale.
+        filter(() => this.session.user() === identity));
     });
   }
 }

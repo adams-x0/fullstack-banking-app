@@ -9,6 +9,7 @@ import {
   switchMap,
   shareReplay,
   type Observable,
+  defer,
 } from 'rxjs';
 import { APP_ROUTES } from '../constants/app-routes';
 import { isSessionUser, type SessionUser } from '../models/session-user.model';
@@ -18,6 +19,7 @@ import type { UserRole } from '../models/user-role.model';
 import { AuthService } from './auth.service';
 import { CsrfTokenService } from './csrf-token.service';
 import { ApiError } from '../models/api-error.model';
+import { SESSION_CHANGED_KEY } from './session-change';
 
 /**
  * Where the session check stands.
@@ -126,6 +128,65 @@ export class SessionService {
     return request;
   }
 
+  /**
+   * Recheck the shared browser session before refreshing My Accounts
+   */
+  verifyCustomerForAccountRefresh(): Observable<void> {
+    return defer(() => {
+      const previousUser = this.user();
+
+      return this.auth.getCurrentUser().pipe(
+        map((verifiedUser) => {
+        //   A newer local login or logout may have completed while /me was
+        //   pending. Do not let an older response replace that newer state.
+          if (this.user() != previousUser) {
+            throw new ApiError(
+              409,
+              'SESSION_CHANGED',
+              'Your session changed. Refresh the page before continuing.',
+            );
+          }
+
+        //   This refresh started on a customer page. Block its account read
+        //   if Spring cannot verify a customer session for it.
+          if (!isSessionUser(verifiedUser) || verifiedUser.role !== 'CUSTOMER') {
+            this.clear();
+            this.csrf.clear();
+            this.logoutStateValue.set('idle');
+            this.logoutErrorValue.set(null);
+            void this.router.navigateByUrl(
+              loginDestination(this.router, this.router.url),
+              { replaceUrl: true },
+            );
+
+            throw new ApiError(
+              403,
+              'CUSTOMER_SESSION_REQUIRED',
+              'Please sign in as a customer to view accounts.'
+            )
+          }
+
+        //   Preserve the existing user object when the identity matches.
+        //   Account filters and other identity-keyed state can then stay intact.
+          if (
+            previousUser?.userId === verifiedUser.userId &&
+            previousUser?.username === verifiedUser.username &&
+            previousUser?.role === verifiedUser.role
+          ) {
+            return;
+          }
+
+        //   The active cookie belongs to a different customer. Forget the old
+        //   CSRF token before exposing the new identity to account customers.
+          this.csrf.clear();
+          this.initUser(verifiedUser);
+          this.logoutStateValue.set('idle');
+          this.logoutErrorValue.set(null);
+        })
+      )
+    })
+  }
+
   /** Like `getUser`, but emits only the role, or `null`. Used by the role guards. */
   getRole() {
     return this.getUser().pipe(map((user) => user?.role ?? null));
@@ -158,6 +219,7 @@ export class SessionService {
     this.logoutErrorValue.set(null);
     const message = this.notifications.error();
     if (message === expiredMessage || message === verificationMessage) this.notifications.clear();
+    this.announceSessionChange();
   }
 
   /**
@@ -251,6 +313,7 @@ export class SessionService {
     }
     if (this.user() !== signingOut) return;
     this.clear();
+    this.announceSessionChange();
     try {
       // Replace the current dashboard entry. Route guards protect any older
       // dashboard entries the user could reach with the Back button.
@@ -259,6 +322,17 @@ export class SessionService {
       // Keep the request marked pending until navigation finishes, even if
       // navigation throws.
       this.logoutStateValue.set('idle');
+    }
+  }
+
+  private announceSessionChange() {
+    try {
+    //   Other same-origin tabs receive a storage event. Only publish a marker.
+    //   The recipient must ask Spring who is signed in.
+      localStorage.setItem(SESSION_CHANGED_KEY, crypto.randomUUID());
+    } catch {
+    //   Storage can be disabled. Login and Logout still work locally.
+    //   Explicit account refresh still verifies the session with Spring.
     }
   }
 }
