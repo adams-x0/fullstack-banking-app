@@ -28,10 +28,10 @@ export const employeeRoutes: Routes = [
     loadComponent: staffCustomers,
   },
   {
-    // BANK-61 replaces this placeholder with the staff review workflow.
+    // The employee parent route already requires an EMPLOYEE session.
     path: 'applications',
-    title: 'Applications',
+    title: pageTitle('Application review'),
     loadComponent: () =>
-      import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable),
+      import('./views/application-review/application-review').then((m) => m.ApplicationReview),
   },
 ];

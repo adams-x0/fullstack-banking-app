@@ -1,0 +1,101 @@
+<div class="container stack">
+  <header class="page-header mb-0">
+    <div>
+      <h1>Application review</h1>
+      <p class="text-muted">Review pending individual and joint account applications.</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn--secondary"
+      [disabled]="loading() || saving() || selection() !== null"
+      (click)="refreshQueue()"
+    >
+      Refresh applications
+    </button>
+  </header>
+
+  <!-- Report a confirmed decision independently of the follow-up queue read. -->
+  <div role="status" aria-live="polite">{{ successMessage() }}</div>
+
+  @if (reviewError(); as message) {
+    <app-error-message [message]="message" />
+  }
+
+  @if (saving()) {
+    <app-loading-spinner label="Saving review decision" size="small" />
+  }
+
+  @if (loading()) {
+    <app-loading-spinner label="Loading pending applications" />
+  } @else if (loadError(); as message) {
+    <app-error-message [message]="message" />
+  } @else if (queue().length === 0) {
+    <app-empty-state
+      title="No pending applications"
+      description="Applications available for staff review will appear here."
+    />
+  } @else {
+    <div class="grid grid--2">
+      @for (application of queue(); track application.id) {
+        <article class="surface stack">
+          <h2>Application #{{ application.id }}</h2>
+          <p>{{ application.type === 'JOINT' ? 'Joint account' : 'Individual account' }}</p>
+          <app-account-status-badge [status]="application.status" />
+
+          <div>
+            <h3>Accepted owners</h3>
+            <ul>
+              @for (owner of application.acceptedOwners; track owner.id) {
+                <li>{{ owner.username }}</li>
+              }
+            </ul>
+          </div>
+
+          @if (application.type === 'JOINT') {
+            <!-- The staff API only shows accepted ownership rows. -->
+            <p class="text-muted">
+              All joint owners must accept before approval. Spring checks whether any invitations are still outstanding. You can deny the application while invitations are pending.
+            </p>
+          }
+
+          <div class="cluster">
+            <button
+              type="button"
+              class="btn btn--primary"
+              [attr.aria-label]="'Approve application ' + application.id"
+              [disabled]="saving() || selection() !== null || refreshRequired()"
+              (click)="openConfirmation(application, 'approve')"
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              class="btn btn--secondary"
+              [attr.aria-label]="'Deny application ' + application.id"
+              [disabled]="saving() || selection() !== null || refreshRequired()"
+              (click)="openConfirmation(application, 'deny')"
+            >
+              Deny
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <!-- Keep the shared dialog mounted. Its open input controls native modal behavior. -->
+  <app-confirmation-dialog
+    [open]="selection() !== null"
+    [title]="selection()?.action === 'deny' ? 'Deny application' : 'Approve application'"
+    [message]="
+      (selection()?.action === 'deny' ? 'Deny' : 'Approve') +
+      ' application #' +
+      selection()?.application?.id +
+      '?'
+    "
+    [confirmLabel]="selection()?.action === 'deny' ? 'Deny application' : 'Approve application'"
+    [tone]="selection()?.action === 'deny' ? 'danger' : 'default'"
+    (confirmed)="confirmReview()"
+    (cancelled)="cancelReview()"
+  />
+</div>

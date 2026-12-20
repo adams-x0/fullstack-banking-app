@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { pageTitle } from '../../core/constants/branding';
 
 const unavailable = () =>
   import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
@@ -11,7 +12,14 @@ export const adminRoutes: Routes = [
     path: 'accounts',
     loadChildren: () => import('../accounts/accounts.routes').then((m) => m.accountsRoutes),
   },
-  { path: 'applications', title: 'Applications', loadComponent: unavailable },
+  {
+    // The admin parent route requires ADMIN. both areas render the same view.
+    path: 'applications',
+    title: pageTitle('Application review'),
+    loadComponent: () =>
+      import('../employee/views/application-review/application-review').then((m) => m.ApplicationReview
+      ),
+    },
   {
     path: 'transactions',
     loadChildren: () =>
