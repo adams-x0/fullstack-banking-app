@@ -1,0 +1,108 @@
+<div class="container stack">
+  <header class="page-header mb-0">
+    <h1>{{ customerId() == null ? 'Customers' : 'Customer details' }}</h1>
+  </header>
+
+  @if (customerId() !== null) {
+    <div>
+      <a [routerLink]="customersUrl">Back to customers</a>
+    </div>
+  }
+
+  @if (loading()) {
+    <app-loading-spinner label="Loading customers" />
+  } @else if (errorMessage(); as message) {
+  <!-- Give the error its own state so a failed request cannot look like an empty list -->
+  <app-error-message [message]="message" />
+  <div>
+    <button type="button" class="btn btn--secondary" (click)="loadCustomers()">
+      Try again
+    </button>
+  </div>
+  } @else if (customerId() !== null) {
+    @if (selectedCustomer(); as customer) {
+      <section class="surface stack">
+        <h2>{{ customer.name }}</h2>
+        <dl>
+          <dt>Customer ID</dt>
+          <dd>{{ customer.id }}</dd>
+          <dt>Username</dt>
+          <dd>{{ customer.username }}</dd>
+          <dt>Email</dt>
+          <dd>{{ customer.email }}</dd>
+        </dl>
+      </section>
+
+      <section class="stack" aria-labelledby="associated-accounts-heading">
+        <h2 id="associated-accounts-heading">Associated accounts</h2>
+
+        @if (customer.accounts.length === 0) {
+          <app-empty-state
+            title="No associated accounts"
+            description="There are no accounts to show for this customer."
+          />
+        } @else {
+          <!-- Show each account balance separately, including shared accounts. -->
+          <div class="grid grid--2">
+            @for (account of customer.accounts; track account.id) {
+              <article class="surface stack">
+                <h3>Account #{{ account.id }}</h3>
+                <dl>
+                  <dt>Type</dt>
+                  <dd>{{ account.type ?? 'Unavailable' }}</dd>
+                  <dt>Status</dt>
+                  <dd><app-account-status-badge [status] = "displayStatus(account.status)" /></dd>
+                  <dt>Balance</dt>
+                  <dd>{{ displayBalance(account.balance) }}</dd>
+                </dl>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    } @else {
+      <app-empty-state
+        title="Customer not found"
+        description="This customer is unavailable in the staff directory."
+      />
+    }
+  } @else if (!hasCustomers()) {
+    <app-empty-state title="No customers" description="The staff directory is empty." />
+  } @else {
+      <div class="form-field">
+        <label for="staff-customer-search">Search customers</label>
+        <input
+          #searchInput
+          autocomplete="off"
+          id="staff-customer-search"
+          class="form-control"
+          type="search"
+          placeholder="Name, username, email, or ID"
+          [value]="search()"
+          (input)="search.set(searchInput.value)"
+        />
+      </div>
+
+      <p class="text-muted" aria-live="polite">
+        {{ matchingCustomers().length }} matching customers
+      </p>
+
+      <!-- Cards keep the names and links readable on narrow screens. -->
+      <div class="grid grid--2">
+        @for (customer of matchingCustomers(); track customer.id) {
+          <article class="surface stack">
+            <h2>
+              <a [routerLink]="[customersUrl, customer.id]">{{ customer.name }}</a>
+            </h2>
+            <p>{{ customer.username }}· {{ customer.email }}</p>
+            <p class="text-muted">{{ customer.accounts.length }} associated accounts</p>
+          </article>
+        } @empty {
+          <app-empty-state
+            title="No matching customers"
+            description="Try a different name, username, email, or customer ID."
+          />
+        }
+      </div>
+  }
+</div>
