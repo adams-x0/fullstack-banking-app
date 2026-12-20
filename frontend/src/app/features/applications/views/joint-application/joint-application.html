@@ -1,0 +1,71 @@
+<div  class="container stack">
+  <header class="page-header mb-0">
+    <h1>Joint application</h1>
+  </header>
+
+  @if (result(); as application) {
+    <div class="surface stack" role="status">
+      <h2>Application submitted</h2>
+      <p>Application #{{ application.accountId }}</p>
+      <app-account-status-badge [status]="application.status" />
+
+      @if (application.invitedOwnershipStatus === 'INVITED'){
+        <p>The invitation is waiting for the other customer to accept it.</p>
+      }
+
+      <p>Accepting the invitation does not approve the account. An employee still reviews it.</p>
+    </div>
+  } @else {
+    <p class="text-muted">
+      Enter the username of the customer you want to invite. The application starts as pending.
+    </p>
+
+    @if (errorMessage(); as message) {
+      <app-error-message [message]="message" />
+    }
+
+    <form class="stack" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()">
+      <div class="form-field">
+        <label for="invited-username">Invited customer's username</label>
+        <input
+          id="invited-username"
+          class="form-control"
+          type="text"
+          formControlName="invitedUsername"
+          autocomplete="off"
+          aria-required="true"
+          aria-describedby="invited-username-error"
+          [readOnly]="submitting()"
+          [attr.aria-invalid]="
+            (invitedUsername.touched && invitedUsername.invalid) ||
+            serverUsernameErrors().length > 0
+          "
+          (input)="clearUsernameError()"
+        />
+
+        <!-- FormError announces field messages and keeps them tied to the input. -->
+        <app-form-error
+          messageId="invited-username-error"
+          [clientMessages]="usernameMessages()"
+          [serverMessages]="serverUsernameErrors()"
+          [show]="invitedUsername.touched"
+        />
+      </div>
+
+      <div>
+        <button type="submit" class="btn btn--primary" [disabled]="submitting()">
+          Submit joint application
+        </button>
+      </div>
+    </form>
+
+    @if (submitting()) {
+      <app-loading-spinner label="Submitting joint application" size="small" />
+    }
+  }
+
+  <nav class="cluster" aria-label="Application navigation">
+    <a [routerLink]="routes.applications">View application status</a>
+    <a [routerLink]="routes.dashboard">Back to dashboard</a>
+  </nav>
+</div>

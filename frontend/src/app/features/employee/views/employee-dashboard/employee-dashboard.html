@@ -1,0 +1,26 @@
+<div class="container stack">
+  <header class="page-header mb-0">
+    <h1>Employee dashboard</h1>
+  </header>
+
+  <!-- The dashboard is the entry point. The destination views load their data. -->
+  <div class="grid grid--2">
+    <section class="surface stack">
+      <h2>Customer directory</h2>
+      <p>Find customers and view their associated accounts and balances.</p>
+      <div>
+        <a class="btn btn--primary" [routerLink]="routes.customers">View customers</a>
+      </div>
+    </section>
+
+    <section class="surface stack">
+      <h2>Account application review</h2>
+      <p>Open the employee applications area to review pending applications.</p>
+      <div>
+        <a class="btn btn--secondary" [routerLink]="routes.applications">
+          Pending application review
+        </a>
+      </div>
+    </section>
+  </div>
+</div>

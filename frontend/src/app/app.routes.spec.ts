@@ -22,7 +22,8 @@ describe('application routes', () => {
         {
           provide: AuthService,
           useValue: {
-            getCurrentUser: () => throwError(() => new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in')),
+            getCurrentUser: () =>
+              throwError(() => new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in')),
           },
         },
       ],
@@ -55,18 +56,21 @@ describe('application routes', () => {
     '/customer/accounts/42',
     '/customer/invitations',
     '/customer/applications',
+    '/customer/applications/individual',
+    '/customer/applications/joint',
     '/employee/customers',
     '/admin/transactions/transfer',
   ])('redirects signed-out visitors from %s to sign in', async (url) => {
-  await RouterTestingHarness.create(url);
+    await RouterTestingHarness.create(url);
 
-  const router = TestBed.inject(Router);
-  const destination = router.parseUrl(router.url);
+    const router = TestBed.inject(Router);
+    const destination = router.parseUrl(router.url);
 
-  // The authentication guard preserves the requested URL for sign-in.
-  expect(destination.root.children['primary']?.segments.map((segment) => segment.path))
-    .toEqual(['login']);
-  expect(destination.queryParams['returnUrl']).toBe(url);
+    // The authentication guard preserves the requested URL for sign-in.
+    expect(destination.root.children['primary']?.segments.map((segment) => segment.path)).toEqual([
+      'login',
+    ]);
+    expect(destination.queryParams['returnUrl']).toBe(url);
   });
 });
 
@@ -81,26 +85,26 @@ describe('prepared dashboard routes in a test-only router', () => {
     });
   });
   function signInForDashboardRoute(url: string): void {
-  const area = url.split('/')[1];
+    const area = url.split('/')[1];
 
-  // Give each route test a user who belongs in the dashboard it opens.
-  const roles: Readonly<Partial<Record<string, UserRole>>> = {
-    customer: 'CUSTOMER',
-    employee: 'EMPLOYEE',
-    admin: 'ADMIN',
-  };
+    // Give each route test a user who belongs in the dashboard it opens.
+    const roles: Readonly<Partial<Record<string, UserRole>>> = {
+      customer: 'CUSTOMER',
+      employee: 'EMPLOYEE',
+      admin: 'ADMIN',
+    };
 
-  const role = roles[area];
-  if (!role) {
-    throw new Error(`No dashboard role for test URL: ${url}`);
+    const role = roles[area];
+    if (!role) {
+      throw new Error(`No dashboard role for test URL: ${url}`);
+    }
+
+    TestBed.inject(SessionService).setUser({
+      userId: 1,
+      username: 'routing-test-user',
+      role,
+    });
   }
-
-  TestBed.inject(SessionService).setUser({
-    userId: 1,
-    username: 'routing-test-user',
-    role,
-  });
-}
 
   it.each([
     ['/customer', '/customer/dashboard', 'Customer dashboard'],
@@ -126,25 +130,56 @@ describe('prepared dashboard routes in a test-only router', () => {
     ).toBe('Joint account invitations');
   });
 
+  it.each([
+    ['/customer/transactions/deposit', 'Deposit funds'],
+    ['/customer/transactions/withdraw', 'Withdraw funds'],
+  ])('opens %s inside the guarded dashboard layout', async (url, heading) => {
+    signInForDashboardRoute(url);
+    const harness = await RouterTestingHarness.create(url);
+    TestBed.inject(HttpTestingController).expectOne('/api/accounts').flush([]);
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+    expect(
+      harness.routeNativeElement?.querySelector('main app-account-transaction h1')?.textContent,
+    ).toBe(heading);
+    expect(harness.routeNativeElement?.textContent).toContain('No eligible accounts');
+  });
+
   it('opens application tracking inside the guarded dashboard layout', async () => {
     signInForDashboardRoute('/customer/applications');
     const harness = await RouterTestingHarness.create('/customer/applications');
     TestBed.inject(HttpTestingController).expectOne('/api/accounts').flush([]);
     await harness.fixture.whenStable();
     expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
-    expect(harness.routeNativeElement?.querySelector('main app-application-status h1')?.textContent).toBe('Application status');
+    expect(
+      harness.routeNativeElement?.querySelector('main app-application-status h1')?.textContent,
+    ).toBe('Application status');
     expect(harness.routeNativeElement?.textContent).toContain('No applications yet');
   });
 
   it.each([
-    ['/customer/applications/individual', 'Individual application'],
-    ['/customer/applications/joint', 'Joint application'],
+    ['/customer/applications/individual', 'app-individual-application', 'Individual application'],
+    ['/customer/applications/joint', 'app-joint-application', 'Joint application'],
+  ])(
+    'renders the application form at %s inside the customer dashboard',
+    async (url, view, heading) => {
+      signInForDashboardRoute(url);
+      const harness = await RouterTestingHarness.create(url);
+
+      expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+      expect(harness.routeNativeElement?.querySelector(`main ${view} h1`)?.textContent).toBe(
+        heading,
+      );
+      expect(TestBed.inject(Router).url).toBe(url);
+
+      // Opening the form must not create an application.
+      TestBed.inject(HttpTestingController).expectNone((request) => request.method === 'POST');
+    },
+  );
+
+  it.each([
     ['/customer/transactions', 'Transactions'],
-    ['/customer/transactions/deposit', 'Deposit'],
-    ['/customer/transactions/withdraw', 'Withdraw'],
     ['/customer/transactions/transfer', 'Transfer'],
-    ['/employee/customers', 'Customers'],
-    ['/employee/customers/11', 'Customer details', '11'],
     ['/employee/applications', 'Applications'],
     ['/admin/customers', 'Customers'],
     ['/admin/accounts', 'Accounts'],
@@ -237,4 +272,19 @@ describe('session restoration with production routes', () => {
     expect(getCurrentUser).toHaveBeenCalledTimes(1);
     TestBed.inject(HttpTestingController).expectNone('/api/accounts');
   });
+
+  it.each(['/customer/applications/individual', '/customer/applications/joint'])(
+    'blocks an employee from opening customer application route %s',
+    async (url) => {
+      // Seed a valid staff session so the customer role guard makes the decision.
+      const session = TestBed.inject(SessionService);
+      session.setUser({ userId: 12, username: 'staff-test', role: 'EMPLOYEE' });
+
+      const harness = await RouterTestingHarness.create(url);
+
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Access Denied');
+      expect(session.role()).toBe('EMPLOYEE');
+    },
+  );
 });

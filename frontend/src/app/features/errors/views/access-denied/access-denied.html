@@ -3,24 +3,27 @@
   <h1 id="access-denied-title">Access Denied</h1>
 
   <app-error-message [message]="message" />
+  <!-- Three exits, depending on who is looking at the page: their own dashboard,
+       the login page, or (when the role is unusable) a log-out button. -->
   <div class="actions">
     @if (dashboardUrl(); as dashboard) {
-      <a class="action" [routerLink]="dashboard">Return to Dashboard</a>
+    <a class="action" [routerLink]="dashboard">Return to Dashboard</a>
     } @else if (!isAuthenticated()) {
-      <a class="action" [routerLink]="loginUrl">Return to Login</a>
+    <a class="action" [routerLink]="loginUrl">Return to Login</a>
     } @else {
-      <p class="recovery-note">
-        We couldn't determine your dashboard. Log out and sign in again, or contact an administrator
-        if the problem continues.
-      </p>
+    <p class="recovery-note">
+      We couldn't determine your dashboard. Log out and sign in again, or contact an administrator
+      if the problem continues.
+    </p>
 
-      <button class="action" type="button" [disabled]="signingOut()" (click)="logout()">
-        {{ signingOut() ? 'Logging out...' : 'Log Out' }}
-      </button>
+    <button class="action" type="button" [disabled]="signingOut()" (click)="logout()">
+      {{ signingOut() ? 'Logging out...' : 'Log Out' }}
+    </button>
     }
   </div>
 
+  <!-- A failed recovery sign-out, or an unconfirmed logout reported by the session. -->
   @if (recoveryError() || logoutError(); as error) {
-    <app-error-message [message]="error" />
+  <app-error-message [message]="error" />
   }
 </main>

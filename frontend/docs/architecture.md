@@ -100,7 +100,7 @@ Treat `401` on protected operations as a missing or expired session and `403` as
 | `customer` | Customer dashboard and entry points to customer workflows. |
 | `accounts` | Customer account lists and details under `/api/accounts`, subject to ownership rules. |
 | `applications` | Individual and joint applications, pending invitations, and invitation decisions. |
-| `transactions` | Deposit, withdrawal, and transfer logic. Keep the customer and admin endpoint paths and access rules explicit. |
+| `transactions` | Deposit, withdrawal, and transfer logic. Keep the customer and admin endpoint paths and access rules explicit. Service, models and checks: [transactions.md](transactions.md). |
 | `employee` | Staff customer lookup and account approval or denial. Both employees and administrators can use these workflows. |
 | `admin` | Administrator-only account browsing and cancellation, plus entry points to authorized transaction actions. |
 | `errors` | Route-level error views such as access denied and not found. |

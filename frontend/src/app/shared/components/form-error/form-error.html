@@ -1,9 +1,14 @@
+<!-- The container is always rendered, even when empty. Screen readers only announce
+     changes inside a live region that already exists, so it must be in the page
+     before the first message appears. aria-live="polite" waits for the user to
+     finish what they are doing; aria-atomic reads the whole list on each change. -->
 <div [id]="messageId()" aria-live="polite" aria-atomic="true">
   @if (show() && messages().length) {
-    <ul>
-      @for (message of messages(); track message) {
-        <li>{{ message }}</li>
-      }
-    </ul>
+  <ul>
+    <!-- Messages are deduplicated, so the text itself is a unique tracking key. -->
+    @for (message of messages(); track message) {
+    <li>{{ message }}</li>
+    }
+  </ul>
   }
 </div>

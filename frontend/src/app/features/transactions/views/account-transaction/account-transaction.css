@@ -1,0 +1,16 @@
+:host {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.container {
+  max-inline-size: 40rem;
+}
+
+a {
+  align-self: flex-start;
+}
+
+.balance {
+  min-block-size: 1.5em;
+}

@@ -2,71 +2,52 @@
   Skip to main content
 </a>
 
+<!-- On mobile, whichever part is not in use is inert (not focusable, hidden from
+     assistive technology): the closed sidebar, or the page content while the
+     drawer is open. -->
 <div class="shell" [class.is-rail]="railMode()" [class.is-drawer-open]="drawerOpen()">
-  <app-sidebar
-    id="app-sidebar"
-    class="shell-sidebar"
-    [items]="navItems()"
-    [collapsed]="railMode()"
-    [roleLabel]="roleLabel()"
-    [brandName]="brandName()"
-    [showLogout]="showProtectedContent()"
-    [attr.inert]="isMobile() && !drawerOpen() ? '' : null"
-    (navigated)="onNavigated()"
-    (logoutRequested)="logout()"
-    (expandRequested)="expandSidebar()"
-  />
+  <app-sidebar id="app-sidebar" class="shell-sidebar" [items]="navItems()" [collapsed]="railMode()"
+    [roleLabel]="roleLabel()" [brandName]="brandName()" [showLogout]="showProtectedContent()"
+    [attr.inert]="isMobile() && !drawerOpen() ? '' : null" (navigated)="onNavigated()" (logoutRequested)="logout()"
+    (expandRequested)="expandSidebar()" />
 
   @if (isMobile() && drawerOpen()) {
-    <div class="shell-backdrop" aria-hidden="true" (click)="closeDrawer()"></div>
+  <div class="shell-backdrop" aria-hidden="true" (click)="closeDrawer()"></div>
   }
 
   <div class="shell-content" [attr.inert]="isMobile() && drawerOpen() ? '' : null">
-    <app-header
-      [brandName]="brandName()"
-      [userName]="userName()"
-      [roleLabel]="roleLabel()"
-      [navExpanded]="navExpanded()"
-      [mobile]="isMobile()"
-      (menuToggle)="toggleNavigation()"
-    >
+    <app-header [brandName]="brandName()" [userName]="userName()" [roleLabel]="roleLabel()"
+      [navExpanded]="navExpanded()" [mobile]="isMobile()" (menuToggle)="toggleNavigation()">
       @if (showProtectedContent()) {
-        <ng-content select="[dashboard-navigation]" />
+      <ng-content select="[dashboard-navigation]" />
       }
     </app-header>
 
     <main #content id="dashboard-layout-main" tabindex="-1">
       @if (logoutPending()) {
-        <!-- The spinner already announces its label with role="status". -->
-         <app-loading-spinner label="Logging out..." />
+      <!-- The spinner already announces its label with role="status". -->
+      <app-loading-spinner label="Logging out..." />
       } @else if (logoutUnconfirmed()){
-        @if (session.logoutError(); as message) {
-          <app-error-message [message]="message" />
-        }
+      @if (session.logoutError(); as message) {
+      <app-error-message [message]="message" />
+      }
 
-        <!-- Retrying is a deliberate action and opens the dialog again -->
-         <button class="btn" type="button" (click)="logout()">Retry logout</button>
+      <!-- Retrying is a deliberate action and opens the dialog again -->
+      <button class="btn" type="button" (click)="logout()">Retry logout</button>
       } @else if (logoutNavigationError(); as message) {
-        <app-error-message [message]="message" />
-        <a [routerLink]="loginUrl">Return to sign in</a>
+      <app-error-message [message]="message" />
+      <a [routerLink]="loginUrl">Return to sign in</a>
       }
 
       <!-- Remove the routed view while sign-out is pending or uncertain. -->
-       @if (showProtectedContent()) {
-        <router-outlet />
-       }
+      @if (showProtectedContent()) {
+      <router-outlet />
+      }
     </main>
   </div>
 </div>
 
-<!-- Keep the dialog mounted. Its open input controls showModal() ad close(). -->
- <app-confirmation-dialog
-  [open]="logoutDialogOpen()"
-  title="Confirm Logout"
-  message="Are you sure you want to log out of your banking session?"
-  confirmLabel="Log Out"
-  cancelLabel="Cancel"
-  tone="danger"
-  (confirmed)="confirmLogout()"
-  (cancelled)="cancelLogout()"
- />
+<!-- Keep the dialog mounted. Its open input controls showModal() and close(). -->
+<app-confirmation-dialog [open]="logoutDialogOpen()" title="Confirm Logout"
+  message="Are you sure you want to log out of your banking session?" confirmLabel="Log Out" cancelLabel="Cancel"
+  tone="danger" (confirmed)="confirmLogout()" (cancelled)="cancelLogout()" />
