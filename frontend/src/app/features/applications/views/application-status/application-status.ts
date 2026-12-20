@@ -17,6 +17,7 @@ import { AccountService } from '../../../accounts/services/account.service';
 import { canViewAccountDetails } from '../../../accounts/utils/account-eligibility.utils';
 import { filterAccounts } from '../../../accounts/utils/account-filter.utils';
 import { formatDate } from '../../../accounts/views/account-details/account-details';
+import { ROLE_LABELS } from '../../../../core/models/user-role.model';
 
 @Component({
   selector: 'app-application-status',
@@ -33,6 +34,7 @@ import { formatDate } from '../../../accounts/views/account-details/account-deta
   styleUrl: './application-status.css',
 })
 export class ApplicationStatus {
+  protected readonly roles = ROLE_LABELS;
   private readonly session = inject(SessionService);
   private readonly service = inject(AccountService);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
@@ -42,10 +44,12 @@ export class ApplicationStatus {
   private readonly customer = computed(() => {
     const user = this.session.user();
     return user?.role === 'CUSTOMER' ? user : undefined;
-  });
+  }); //TODO: depreciated since any role can see applications, get rid of it?
+  private readonly theUser = computed(() => this.session.user() //I can do this because arrow function expression are implicit returns when not in curly brace block, I think
+  );
   protected readonly customerId = computed(() => this.customer()?.userId);
   protected readonly request = rxResource({
-    params: this.customer,
+    params: this.theUser,
     stream: () => this.service.getAccounts(),
   });
   protected readonly criteria = linkedSignal<AccountFilter>(() => {

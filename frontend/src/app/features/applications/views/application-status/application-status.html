@@ -1,10 +1,10 @@
 <div class="container stack">
   <header class="page-header mb-0">
     <div>
-      <span class="eyebrow">Customer</span>
+      <span class="eyebrow">{{session.role()}}</span> <!--TODO: how to turn "admin" to "administrator"?-->
       <h1>Application status</h1>
     </div>
-    @if (customerId() && !request.error()) {
+    @if (theUser() && !request.error()) { <!--TODO: see if replacing customerId() with theUser() doesn't cause problems-->
       <button
         type="button"
         class="btn btn--secondary"
@@ -15,8 +15,8 @@
       </button>
     }
   </header>
-  @if (!customerId()) {
-    <p>A customer session is required to view applications.</p>
+  @if (!theUser()) { //idk why it used customerid instead of customer in the past
+    <p>A valid session is required to view applications.</p>
   } @else {
     <p class="text-muted mb-0">
       Track individual and joint accounts, including joint accounts you joined by invitation.

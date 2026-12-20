@@ -4,7 +4,9 @@ const unavailable = () =>
   import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
 
 export const accountsRoutes: Routes = [
-  { path: '', pathMatch: 'full', title: 'Accounts', loadComponent: unavailable },
+  { path: '', pathMatch: 'full', title: 'Accounts', 
+    loadComponent: () => import('./views/account-list/account-list').then((m) => m.AccountList), //TODO: see if this copying of customer accounts works
+  },
   { path: ':id', title: 'Account details', loadComponent: unavailable },
 ];
 

@@ -1,0 +1,10 @@
+
+<div class="container stack">
+  <h1 class="mb-0">Administrator dashboard</h1>
+  @if (admin(); as user) { <!--TODO: is this necessary? i mean is this different from the authGuard? maybe it is. or maybe it is a feature from before I fixed the authguard or roleguard to delay rendering until session update was done. idk -->
+    <!--<p>admin-dashboard works!</p>-->
+    <app-admin-profile-summary [admin]="user" />
+  } @else {
+    <p>An administrator session is required. <a [routerLink]="login">Sign in</a></p>
+  }
+</div>
