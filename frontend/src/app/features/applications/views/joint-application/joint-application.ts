@@ -11,6 +11,7 @@ import { FormError } from '../../../../shared/components/form-error/form-error';
 import { LoadingSpinner } from '../../../../shared/components/loading-spinner/loading-spinner';
 import type { JointAccountApplicationResponse } from '../../models/account-application.model';
 import { AccountApplicationService } from '../../services/account-application.service';
+import { SessionService } from '../../../../core/services/session.service';
 
 @Component({
   selector: 'app-joint-application',
@@ -28,6 +29,7 @@ import { AccountApplicationService } from '../../services/account-application.se
 export class JointApplication {
   private readonly applications = inject(AccountApplicationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly session = inject(SessionService);
 
   protected readonly routes = APP_ROUTES.customer;
   protected readonly submitting = signal(false);
@@ -35,8 +37,8 @@ export class JointApplication {
   protected readonly serverUsernameErrors = signal<readonly string[]>([]);
   protected readonly result = signal<JointAccountApplicationResponse | null>(null);
 
-//   required catches empty input. The pattern catches input made entirely
-//   of  whitespace, and the length limit matches Spring's request DTO.
+  //   required catches empty input. The pattern catches input made entirely
+  //   of  whitespace, and the length limit matches Spring's request DTO.
   protected readonly invitedUsername = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
@@ -44,22 +46,22 @@ export class JointApplication {
 
   protected readonly form = new FormGroup({ invitedUsername: this.invitedUsername });
 
-  protected usernameMessages():  string[] {
+  protected usernameMessages(): string[] {
     if (this.invitedUsername.hasError('required') || this.invitedUsername.hasError('pattern')) {
       return ["Enter the invited customer's username."];
     }
 
-  //   Angular's error key is lowercase even though the validator is maxLength().
+    //   Angular's error key is lowercase even though the validator is maxLength().
     if (this.invitedUsername.hasError('maxlength')) {
-      return['Use no more than 50 characters.'];
+      return ['Use no more than 50 characters.'];
     }
 
     return [];
   }
 
   protected clearUsernameError(): void {
-  //   A server field message refers to the previous value. Clear it as soon
-  //   as the customer starts correcting that value.
+    //   A server field message refers to the previous value. Clear it as soon
+    //   as the customer starts correcting that value.
     this.serverUsernameErrors.set([]);
   }
 
@@ -69,14 +71,24 @@ export class JointApplication {
     this.errorMessage.set(null);
     this.clearUsernameError();
 
-  //   Mark the field touched so a blank submit shows validation immediately.
+    //   Mark the field touched so a blank submit shows validation immediately.
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
+
+    const invitedUsername = this.invitedUsername.value.trim();
+    // Give immediate feedback for the signed-in user's exact username.
+    // Spring still checks the applicant and invitee IDs on the server.
+    if (invitedUsername === this.session.user()?.username) {
+      this.serverUsernameErrors.set([
+        'Enter another customer’s username. You can’t invite yourself.',
+      ]);
+      return;
+    }
 
     this.submitting.set(true);
 
     this.applications
-      .submitJointApplication({ invitedUsername: this.invitedUsername.value.trim() })
+      .submitJointApplication({ invitedUsername })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.submitting.set(false)),
@@ -95,8 +107,8 @@ export class JointApplication {
             return;
           }
 
-        //   With a network or server failure, the application may already
-        //   exist. Direct the customer to status before they submit again.
+          //   With a network or server failure, the application may already
+          //   exist. Direct the customer to status before they submit again.
           this.errorMessage.set(
             'We could not confirm your application. Check application status before submitting again.',
           );
