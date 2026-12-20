@@ -124,11 +124,13 @@ describe('navigation links and the dashboard routes', () => {
       for (const url of urls) {
         await harness.navigateByUrl(url);
 
-        // Customer pages can load banking data when they render.
+        // Customer and employee pages can load data when they render.
         for (const request of http.match(
           (request) =>
             request.method === 'GET' &&
-            ['/api/accounts', '/api/accounts/invitations'].includes(request.url),
+            ['/api/accounts', '/api/accounts/invitations', '/api/v1/bank/customers'].includes(
+              request.url,
+            ),
         )) {
           request.flush([]);
         }

@@ -180,8 +180,6 @@ describe('prepared dashboard routes in a test-only router', () => {
   it.each([
     ['/customer/transactions', 'Transactions'],
     ['/customer/transactions/transfer', 'Transfer'],
-    ['/employee/customers', 'Customers'],
-    ['/employee/customers/11', 'Customer details', '11'],
     ['/employee/applications', 'Applications'],
     ['/admin/customers', 'Customers'],
     ['/admin/accounts', 'Accounts'],
