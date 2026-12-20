@@ -6,6 +6,7 @@ import { ApiError } from '../../../../core/models/api-error.model';
 import type { JointAccountApplicationResponse } from '../../models/account-application.model';
 import { AccountApplicationService } from '../../services/account-application.service';
 import { JointApplication } from './joint-application';
+import { SessionService } from '../../../../core/services/session.service';
 
 describe('JointApplication', () => {
   const submitJointApplication = vi.fn<AccountApplicationService['submitJointApplication']>();
@@ -21,6 +22,12 @@ describe('JointApplication', () => {
       providers: [
         provideRouter([]),
         { provide: AccountApplicationService, useValue: { submitJointApplication } },
+        {
+          provide: SessionService,
+          useValue: {
+            user: () => ({ userId: 7, username: 'customerY', role: 'CUSTOMER' }),
+          },
+        },
       ],
     });
 
@@ -137,5 +144,23 @@ describe('JointApplication', () => {
     expect(page.querySelector('app-loading-spinner')).toBeNull();
     expect(page.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
     expect(submitJointApplication).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a field error and skips submission when the customer invites themselves', () => {
+    // Spaces around the username should not bypass the check.
+    enterUsername('  customerY  ');
+    submitForm();
+
+    expect(page.querySelector('#invited-username-error')?.textContent).toContain(
+      'Enter another customer’s username. You can’t invite yourself.',
+    );
+    expect(page.querySelector('#invited-username')?.getAttribute('aria-invalid')).toBe('true');
+    expect(submitJointApplication).not.toHaveBeenCalled();
+
+    // Editing the username clears the message for the previous value.
+    enterUsername('partner');
+    expect(page.querySelector('#invited-username-error')?.textContent).not.toContain(
+      'You can’t invite yourself.',
+    );
   });
 });
