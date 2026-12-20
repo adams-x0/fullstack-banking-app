@@ -9,6 +9,8 @@ import { toAccount, uniqueAccounts, type Account } from '../models/account.model
 import type { AccountResponse } from '../models/account-response.model';
 
 const ACCOUNTS_URL = '/api/accounts';
+//TODO: see if admin accounts can be put in here
+const ADMIN_ACCOUNTS_URL = 'api/v1/bank/accounts';
 
 /**
  * Reads the signed-in customer's bank accounts from the Spring Boot API.
@@ -23,6 +25,7 @@ const ACCOUNTS_URL = '/api/accounts';
 export class AccountService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
+  private theUrl = ACCOUNTS_URL;
 
   private readonly eligible = linkedSignal({
     source: this.session.user,
@@ -30,9 +33,22 @@ export class AccountService {
   });
   readonly eligibleTransactions = this.eligible.asReadonly();
 
+  constructor(){
+    this.session.getRole().subscribe({
+      next: (x) => {
+        if (x == "EMPLOYEE") {
+          this.theUrl = ACCOUNTS_URL;
+        } else if (x == "ADMIN") {
+          this.theUrl = ADMIN_ACCOUNTS_URL;
+        }
+      }
+    })
+  }
+
   /** GET /api/accounts: every account the signed-in customer owns. */
   getAccounts(): Observable<Account[]> {
-    return this.forCurrentSession(this.http.get<AccountResponse[]>(ACCOUNTS_URL)).pipe(
+      
+    return this.forCurrentSession(this.http.get<AccountResponse[]>(this.theUrl)).pipe(
       map((responses) =>
         uniqueAccounts(
           (Array.isArray(responses) ? responses : [])
@@ -49,7 +65,7 @@ export class AccountService {
     if (!/^[1-9]\d*$/.test(id)) {
       return throwError(() => new ApiError(400, 'BAD_REQUEST', 'A valid account ID is required.'));
     }
-    return this.forCurrentSession(this.http.get<AccountResponse>(`${ACCOUNTS_URL}/${id}`)).pipe(
+    return this.forCurrentSession(this.http.get<AccountResponse>(`${this.theUrl}/${id}`)).pipe(
       map((response) => {
         const account = toAccount(response);
         if (account === null || account.id !== id) {
