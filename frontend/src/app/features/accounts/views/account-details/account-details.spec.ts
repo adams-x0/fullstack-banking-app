@@ -6,7 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { CUSTOMER_DESTINATIONS } from '../../../../core/constants/customer-destinations';
 import { FINANCIAL_ACTIONS } from '../../models/account-action.model';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Subject, throwError, type Observable } from 'rxjs';
+import { of, Subject, throwError, type Observable } from 'rxjs';
 import { errorInterceptor } from '../../../../core/interceptors/error.interceptor';
 import { ApiError } from '../../../../core/models/api-error.model';
 import { SessionService } from '../../../../core/services/session.service';
@@ -48,7 +48,7 @@ describe('AccountDetails', () => {
         { provide: CUSTOMER_DESTINATIONS, useValue: { applications: [], transactions: FINANCIAL_ACTIONS } },
         provideRouter([{ path: 'customer/accounts/:id', component: AccountDetails }]),
         { provide: AccountService, useValue: { getAccountById } },
-        { provide: SessionService, useValue: { user: signal({ userId: CUSTOMER_ID }) } },
+        { provide: SessionService, useValue: { user: signal({ userId: CUSTOMER_ID }), verifyCustomerForAccountRefresh: () => of(undefined) } },
       ],
     });
     const harness = await RouterTestingHarness.create(url);
@@ -202,7 +202,7 @@ describe('AccountDetails', () => {
     expect(root.querySelector('app-account-card')).not.toBeNull();
   });
 
-  it('refreshes, dims old details while refreshing, and ignores duplicate refreshes', async () => {
+  it('refreshes, removes old details while refreshing, and ignores duplicate refreshes', async () => {
     const { harness, root, answer } = await setup();
     answer(account());
     const refresh = root.querySelector<HTMLButtonElement>('.refresh')!;
@@ -213,8 +213,8 @@ describe('AccountDetails', () => {
     expect(getAccountById).toHaveBeenCalledTimes(2);
     expect(refresh.disabled).toBe(true);
     expect(refresh.textContent?.trim()).toBe('Refreshing…');
-    expect(root.querySelector('.details')?.getAttribute('aria-busy')).toBe('true');
-    expect(root.querySelector('app-loading-spinner')?.textContent).toContain('Refreshing account details');
+    expect(root.querySelector('.details')).toBeNull();
+    expect(root.querySelector('app-loading-spinner')?.textContent).toContain('Loading account details');
 
     answer(account({ balanceCents: 1 }));
     expect(refresh.disabled).toBe(false);

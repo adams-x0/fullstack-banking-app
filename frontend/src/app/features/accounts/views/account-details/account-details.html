@@ -50,12 +50,12 @@
   @default {
     @if (isLoading()) {
       <app-loading-spinner
-        [label]="account() ? 'Refreshing account details' : 'Loading account details'"
+        label="Loading account details"
       />
     }
 
     @if (account(); as current) {
-      <div class="stack details" [class.is-refreshing]="isLoading()" [attr.aria-busy]="isLoading()">
+      <div class="stack details">
         <section class="summary" aria-label="Account summary">
           @if (card(); as summary) {
             <app-account-card [account]="summary" />

@@ -359,6 +359,7 @@ describe('customer banking navigation', () => {
     root.querySelector<HTMLButtonElement>('button.refresh')!.click();
     harness.detectChanges();
     expect(root.querySelector('a[href*="/transfer"]')).toBeNull();
+    http.expectOne('/api/auth/me').flush(customer);
     http.expectOne('/api/accounts/42').flush(row);
     await harness.fixture.whenStable();
     expect(root.querySelector('a[href*="/transfer"]')).toBeNull();

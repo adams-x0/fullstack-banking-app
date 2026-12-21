@@ -185,6 +185,11 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(SessionChangedException.class)
+    public ResponseEntity<ApiErrorDTO> handleSessionChanged(SessionChangedException exception) {
+        return error(HttpStatus.CONFLICT, "SESSION_CHANGED", exception.getMessage());
+    }
+
     @ExceptionHandler(InvitationConflictException.class)
     public ResponseEntity<ApiErrorDTO> handleInvitationConflict(
             InvitationConflictException exception

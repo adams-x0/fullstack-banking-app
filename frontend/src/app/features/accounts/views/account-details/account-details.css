@@ -10,11 +10,6 @@
   margin-top: var(--space-6);
 }
 
-/* Old details stay visible while refreshing, but dimmed so they do not look freshly verified. */
-.details.is-refreshing {
-  opacity: 0.6;
-}
-
 .summary {
   display: flex;
   flex-direction: column;

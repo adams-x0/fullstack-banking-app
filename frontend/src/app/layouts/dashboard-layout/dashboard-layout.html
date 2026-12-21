@@ -24,7 +24,12 @@
     </app-header>
 
     <main #content id="dashboard-layout-main" tabindex="-1">
-      @if (logoutPending()) {
+      @if (session.status() === 'verification-error') {
+      <app-error-message message="We couldn't verify your session. Check your connection and try again." />
+      <button class="btn retry" type="button" (click)="session.retryVerification()">Try again</button>
+      } @else if (session.status() === 'verifying' && !session.user()) {
+      <app-loading-spinner label="Checking your session" />
+      } @else if (logoutPending()) {
       <!-- The spinner already announces its label with role="status". -->
       <app-loading-spinner label="Logging out..." />
       } @else if (logoutUnconfirmed()){
@@ -40,7 +45,7 @@
       }
 
       <!-- Remove the routed view while sign-out is pending or uncertain. -->
-      @if (showProtectedContent()) {
+      @if (showProtectedContent() || (session.status() === 'verifying' && session.user())) {
       <router-outlet />
       }
     </main>

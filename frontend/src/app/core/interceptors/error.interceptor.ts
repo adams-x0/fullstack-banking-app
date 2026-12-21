@@ -23,6 +23,7 @@ const businessMessages: ReadonlyMap<string, string> = new Map([
     ['INVALID_CREDENTIALS', 'The username or password is incorrect.'],
     ['AUTHENTICATION_REQUIRED', 'Please sign in to continue.'],
     ['USERNAME_TAKEN', 'That username is already taken.'],
+    ['SESSION_CHANGED', 'Your session has changed. Please refresh before continuing.'],
     ['INVITATION_CONFLICT', 'This invitation has changed. Refresh and check its status.'],
     ['PASSWORD_COMPROMISED', 'Choose a different password. This one has appeared in a data breach.'],
     ['PASSWORD_CHECK_UNAVAILABLE', 'Password verification is temporarily unavailable.'],
@@ -134,7 +135,12 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
             // who has since logged in again.
             const expired = failure.status === 401 && startedAs && code !== 'INVALID_CREDENTIALS'
                 && !['/api/auth/login', '/api/auth/register', '/api/auth/logout'].includes(path);
-            if (expired) {
+            const sessionConflict = failure.status === 409 && code === 'SESSION_CHANGED';
+            const customerDenied = failure.status === 403 && code === 'ACCESS_DENIED';
+            if ((sessionConflict || customerDenied) && startedAs?.role === 'CUSTOMER' &&
+                /^\/api\/accounts(?:\/|$)/.test(path)) {
+                if (startedAs === session.user()) session.reconcileCustomerSession(path);
+            } else if (expired) {
                 if (startedAs === session.user()) session.handleSessionExpiration();
             } else if (!request.context.get(HANDLE_ERROR_INLINE) && startedAs === session.user()) {
                 notifications.showError(error.message);

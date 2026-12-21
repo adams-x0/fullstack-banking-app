@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { Observable } from 'rxjs';
+import { customerIdentityInterceptor } from '../../../core/interceptors/customer-identity.interceptor';
 import { csrfInterceptor } from '../../../core/interceptors/csrf.interceptor';
 import { errorInterceptor } from '../../../core/interceptors/error.interceptor';
 import { ApiError } from '../../../core/models/api-error.model';
@@ -43,7 +44,7 @@ describe('TransactionService', () => {
     TestBed.configureTestingModule({
       providers: [
         // The same interceptors, in the same order, as app.config.ts.
-        provideHttpClient(withInterceptors([errorInterceptor, csrfInterceptor])),
+        provideHttpClient(withInterceptors([errorInterceptor, customerIdentityInterceptor, csrfInterceptor])),
         provideHttpClientTesting(),
         provideRouter([{ path: 'login', children: [] }]),
       ],
@@ -214,6 +215,8 @@ describe('TransactionService', () => {
         statusText: 'Forbidden',
       });
       expect(outcome.error).toMatchObject({ status: 403 });
+      requests.expectOne('/api/auth/me').flush({ userId: 7, username: 'jdoe', role: 'CUSTOMER' });
+      requests.expectNone('/api/accounts/1001/deposit');
     });
 
     it('marks a server error as an unknown outcome and does not retry', () => {

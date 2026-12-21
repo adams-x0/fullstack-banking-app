@@ -10,8 +10,10 @@ import {
   shareReplay,
   type Observable,
   defer,
+  filter,
+  tap,
 } from 'rxjs';
-import { APP_ROUTES } from '../constants/app-routes';
+import { APP_ROUTES, ROLE_HOME } from '../constants/app-routes';
 import { isSessionUser, type SessionUser } from '../models/session-user.model';
 import { NotificationService } from './notification.service';
 import { loginDestination } from '../guards/return-url';
@@ -24,10 +26,11 @@ import { SESSION_CHANGED_KEY } from './session-change';
 /**
  * Where the session check stands.
  * - `initializing`: the page just loaded and `/api/auth/me` has not answered yet.
+ * - `verifying`: customer reads and writes are suspended while checking the active cookie.
  * - `authenticated` / `unauthenticated`: the server has answered.
  * - `verification-error`: the check failed for a reason other than "not signed in".
  */
-type SessionStatus = 'initializing' | 'authenticated' | 'unauthenticated' | 'verification-error';
+type SessionStatus = 'initializing' | 'verifying' | 'authenticated' | 'unauthenticated' | 'verification-error';
 
 const expiredMessage = 'Your session expired. Please sign in again.';
 const verificationMessage = 'We could not verify your session. Refresh the page to try again.';
@@ -89,6 +92,7 @@ export class SessionService {
    *          and shows a banner message.
    */
   getUser(): Observable<SessionUser | null> {
+    if (this.verifying) return this.verifying;
     if (this.status() !== 'initializing') return of(this.user());
     if (this.restoring) return this.restoring;
 
@@ -128,63 +132,90 @@ export class SessionService {
     return request;
   }
 
-  /**
-   * Recheck the shared browser session before refreshing My Accounts
-   */
+  private verifying?: Observable<SessionUser | null>;
+  private lastConflict?: string;
+  private version = 0;
+
+  /** Reauthentication can replace the server session without changing the user. */
+  get sessionVersion(): number {
+    return this.version;
+  }
+
+  /** Refreshes share one check, even if a view is destroyed while it runs. */
   verifyCustomerForAccountRefresh(): Observable<void> {
     return defer(() => {
-      const previousUser = this.user();
+      this.lastConflict = undefined;
+      return this.verifySession().pipe(
+        filter(user => user?.role === 'CUSTOMER' && user === this.user()),
+        map(() => undefined),
+      );
+    });
+  }
 
-      return this.auth.getCurrentUser().pipe(
-        map((verifiedUser) => {
-        //   A newer local login or logout may have completed while /me was
-        //   pending. Do not let an older response replace that newer state.
-          if (this.user() != previousUser) {
-            throw new ApiError(
-              409,
-              'SESSION_CHANGED',
-              'Your session changed. Refresh the page before continuing.',
-            );
-          }
+  /** Drop the entire protected outlet, including any forms and pending confirmations.
+   * Recreate it only after verification. Never replay the failed HTTP operation. */
+  reconcileCustomerSession(path: string): void {
+    const user = this.user();
+    if (this.verifying || !user || this.logoutState() !== 'idle') return;
+    const conflict = user.userId + ':' + path;
+    this.clear();
+    // A persistent denial on a newly mounted view must not start a reload loop.
+    if (this.lastConflict === conflict) {
+      this.csrf.clear();
+      this.statusValue.set('verification-error');
+      return;
+    }
+    this.lastConflict = conflict;
+    this.verifySession().subscribe();
+  }
 
-        //   This refresh started on a customer page. Block its account read
-        //   if Spring cannot verify a customer session for it.
-          if (!isSessionUser(verifiedUser) || verifiedUser.role !== 'CUSTOMER') {
-            this.clear();
-            this.csrf.clear();
-            this.logoutStateValue.set('idle');
-            this.logoutErrorValue.set(null);
-            void this.router.navigateByUrl(
-              loginDestination(this.router, this.router.url),
-              { replaceUrl: true },
-            );
+  retryVerification(): void {
+    if (this.status() !== 'verification-error') return;
+    this.lastConflict = undefined;
+    this.verifySession().subscribe();
+  }
 
-            throw new ApiError(
-              403,
-              'CUSTOMER_SESSION_REQUIRED',
-              'Please sign in as a customer to view accounts.'
-            )
-          }
-
-        //   Preserve the existing user object when the identity matches.
-        //   Account filters and other identity-keyed state can then stay intact.
-          if (
-            previousUser?.userId === verifiedUser.userId &&
-            previousUser?.username === verifiedUser.username &&
-            previousUser?.role === verifiedUser.role
-          ) {
-            return;
-          }
-
-        //   The active cookie belongs to a different customer. Forget the old
-        //   CSRF token before exposing the new identity to account customers.
-          this.csrf.clear();
-          this.initUser(verifiedUser);
-          this.logoutStateValue.set('idle');
-          this.logoutErrorValue.set(null);
-        })
-      )
-    })
+  private verifySession(): Observable<SessionUser | null> {
+    if (this.verifying) return this.verifying;
+    const previous = this.user();
+    this.version++;
+    this.statusValue.set('verifying');
+    // A new Spring session for the same user also rotates the CSRF token.
+    this.csrf.clear();
+    const check: Observable<SessionUser | null> = this.auth.getCurrentUser().pipe(
+      map(user => {
+        if (!isSessionUser(user)) throw new Error('Invalid session response');
+        return user;
+      }),
+      filter(() => this.verifying === check),
+      tap(user => {
+        if (previous?.userId === user.userId && previous.username === user.username &&
+            previous.role === user.role) {
+          this.setUser(previous);
+        } else {
+          this.initUser(user);
+        }
+        if (user.role !== 'CUSTOMER') {
+          void this.router.navigateByUrl(ROLE_HOME[user.role], { replaceUrl: true });
+        }
+      }),
+      map(() => this.user()),
+      catchError((error: unknown) => {
+        if (this.verifying !== check) return of(null);
+        this.clear();
+        if (error instanceof ApiError && error.status === 401) {
+          void this.router.navigateByUrl(loginDestination(this.router, this.router.url), {
+            replaceUrl: true,
+          });
+        } else {
+          this.statusValue.set('verification-error');
+        }
+        return of(null);
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.verifying = check;
+    return check;
   }
 
   /** Like `getUser`, but emits only the role, or `null`. Used by the role guards. */
@@ -214,6 +245,7 @@ export class SessionService {
    * "session expired" or "could not verify" banner.
    */
   loginHelper(user: SessionUser) {
+    this.lastConflict = undefined;
     this.initUser(user);
     this.logoutStateValue.set('idle');
     this.logoutErrorValue.set(null);
@@ -253,6 +285,8 @@ export class SessionService {
   setUser(user: SessionUser | null): void {
     // Drop any session check still in flight: its answer is now out of date.
     this.restoring = undefined;
+    this.verifying = undefined;
+    this.version++;
     this.currentUser.set(user);
     this.statusValue.set(user ? 'authenticated' : 'unauthenticated');
   }

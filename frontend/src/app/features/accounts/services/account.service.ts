@@ -25,18 +25,14 @@ export class AccountService {
   private readonly session = inject(SessionService);
 
   private readonly eligible = linkedSignal({
-    source: this.session.user,
+    source: () => this.session.status() === 'verifying' ? null : this.session.user(),
     computation: (): readonly FinancialAction[] => [],
   });
   readonly eligibleTransactions = this.eligible.asReadonly();
 
   /** GET /api/accounts: every account the signed-in customer owns. */
   getAccounts(): Observable<Account[]> {
-    return this.forCurrentSession((expectedUserId) =>
-      this.http.get<AccountResponse[]>(ACCOUNTS_URL, {
-        headers: {'X-Expected-User-Id': expectedUserId },
-      }),
-    ).pipe(
+    return this.forCurrentSession(() => this.http.get<AccountResponse[]>(ACCOUNTS_URL)).pipe(
       map((responses) => {
         if (!Array.isArray(responses)) {
           throw new ApiError(502, 'INVALID_RESPONSE', 'The account list could not be read.');
@@ -58,11 +54,7 @@ export class AccountService {
     if (!/^[1-9]\d*$/.test(id)) {
       return throwError(() => new ApiError(400, 'BAD_REQUEST', 'A valid account ID is required.'));
     }
-    return this.forCurrentSession((expectedUserId) =>
-      this.http.get<AccountResponse>(`${ACCOUNTS_URL}/${id}`, {
-        headers: {'X-Expected-User-Id': expectedUserId },
-      }),
-    ).pipe(
+    return this.forCurrentSession(() => this.http.get<AccountResponse>(`${ACCOUNTS_URL}/${id}`)).pipe(
       map((response) => {
         const account = toAccount(response);
         if (account === null || account.id !== id) {
@@ -80,8 +72,8 @@ export class AccountService {
 
   // A new login has a new identity object even if the user ID is unchanged.
   private forCurrentSession<T>(
-    makeRequest: (expectedUserId: string) => Observable<T>,
-    ): Observable<T> {
+    makeRequest: () => Observable<T>,
+  ): Observable<T> {
     const identity = this.session.user();
 
     return defer(() => {
@@ -89,11 +81,7 @@ export class AccountService {
 
       this.eligible.set([]);
 
-      // Send the identity the UI expects. Spring compares it with its own
-      // authenticated principal. The header never grants access to an account.
-      const expectedUserId = String(identity?.userId ?? -1);
-
-      return makeRequest(expectedUserId).pipe(
+      return makeRequest().pipe(
         // A login or logout in this tab can also make a pending result stale.
         filter(() => this.session.user() === identity));
     });

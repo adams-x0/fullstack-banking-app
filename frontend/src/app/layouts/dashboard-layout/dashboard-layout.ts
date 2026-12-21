@@ -100,7 +100,8 @@ export class DashboardLayout {
    * depends on this.
    */
   protected readonly showProtectedContent = computed(
-    () => this.session.isAuthenticated() && this.session.logoutState() === 'idle',
+    () => this.session.isAuthenticated() && this.session.logoutState() === 'idle' &&
+      this.session.status() !== 'verifying',
   );
 
   protected readonly userName = computed(() =>

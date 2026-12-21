@@ -126,6 +126,10 @@ describe('AccountService', () => {
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).status).toBe(status);
       expect((error as ApiError).code).toBe(code);
+      if (status === 403) {
+        expect(session.user()).toBeNull();
+        requests.expectOne('/api/auth/me').flush({ userId: 7, username: 'jdoe', role: 'CUSTOMER' });
+      }
     });
 
     it('passes a network failure on as an ApiError with status 0', () => {

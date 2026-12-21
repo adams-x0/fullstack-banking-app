@@ -5,7 +5,7 @@ import {
   CUSTOMER_DESTINATIONS,
   FINANCIAL_LINKS,
 } from '../../../../core/constants/customer-destinations';
-import type { Subscription } from 'rxjs';
+import { switchMap, type Subscription } from 'rxjs';
 import { APP_ROUTES } from '../../../../core/constants/app-routes';
 import { ApiError } from '../../../../core/models/api-error.model';
 import { SessionService } from '../../../../core/services/session.service';
@@ -101,7 +101,6 @@ export class AccountDetails {
   private load(newAccount: boolean): void {
     if (newAccount) {
       this.request?.unsubscribe();
-      this.account.set(null);
     } else if (this.request && !this.request.closed) {
       return;
     }
@@ -109,7 +108,11 @@ export class AccountDetails {
     let received = false;
     this.state.set('loading');
     this.errorMessage.set('');
-    this.request = this.accountService.getAccountById(this.accountId()).subscribe({
+    this.account.set(null);
+    const read = () => this.accountService.getAccountById(this.accountId());
+    const request = newAccount ? read() :
+      this.session.verifyCustomerForAccountRefresh().pipe(switchMap(read));
+    this.request = request.subscribe({
       next: (account) => {
         received = true;
         this.account.set(account);

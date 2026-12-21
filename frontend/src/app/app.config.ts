@@ -3,6 +3,7 @@ import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { errorInterceptor } from './core/interceptors/error.interceptor';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { customerIdentityInterceptor } from './core/interceptors/customer-identity.interceptor';
 import { csrfInterceptor } from './core/interceptors/csrf.interceptor';
 
 /**
@@ -24,10 +25,10 @@ export const appConfig: ApplicationConfig = {
     ),
     // Interceptors only run if they are registered here. Order matters: they
     // run in the listed order on the way out and in reverse on the way back.
-    //   Out:  errorInterceptor -> csrfInterceptor -> network
-    //   Back: network -> csrfInterceptor -> errorInterceptor
+    //   Out:  errorInterceptor -> customerIdentityInterceptor -> csrfInterceptor -> network
+    //   Back: network -> csrfInterceptor -> customerIdentityInterceptor -> errorInterceptor
     // errorInterceptor sits on the outside so it also catches a failure to
     // fetch the CSRF token, not just failures from the backend itself.
-    provideHttpClient(withInterceptors([errorInterceptor, csrfInterceptor])),
+    provideHttpClient(withInterceptors([errorInterceptor, customerIdentityInterceptor, csrfInterceptor])),
   ],
 };
