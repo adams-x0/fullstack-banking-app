@@ -1,0 +1,40 @@
+:host {
+  display: block;
+}
+
+.filters,
+.no-matches {
+  display: block;
+  margin-top: var(--space-6);
+}
+
+.account-list {
+  --grid-min: 18rem;
+  padding: 0;
+  margin: var(--space-6) 0 0;
+  list-style: none;
+}
+
+/* Old data stays visible while refreshing, but dimmed so it does not look freshly verified. */
+.account-list.is-refreshing {
+  opacity: 0.6;
+}
+
+.account-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.account-item app-account-card {
+  flex: 1;
+}
+
+.shared-note,
+.unavailable-note {
+  margin: 0;
+}
+
+.actions {
+  gap: var(--space-2);
+}

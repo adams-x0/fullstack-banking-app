@@ -193,7 +193,7 @@ export class AccountTransaction {
         this.accounts.set([]);
         this.resetForm();
         this.loadState.set('loading');
-        if (customer?.role === 'CUSTOMER') this.load();
+        if (customer?.role === 'CUSTOMER' || customer?.role === 'ADMIN') this.load();
       });
     });
   }
@@ -276,7 +276,8 @@ export class AccountTransaction {
     const customer = this.session.user();
     if (
       request.state !== 'confirm' ||
-      customer?.role !== 'CUSTOMER' ||
+      //customer?.role !== 'CUSTOMER' ||
+      customer?.role === 'EMPLOYEE' ||//TODO: double check only employees can't do this
       customer !== this.formCustomer
     )
       return;

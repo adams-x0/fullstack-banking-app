@@ -8,10 +8,14 @@ const accountTransaction = () =>
   import('./views/account-transaction/account-transaction').then((m) => m.AccountTransaction);
 
 /** /admin/transactions: placeholders until the admin workflows exist. */
-export const transactionsRoutes: Routes = [
+export const transactionsRoutes: Routes = [ //TODO: see if copying customer transactions has any downsides
   { path: '', pathMatch: 'full', title: 'Transactions', loadComponent: unavailable },
-  { path: 'deposit', title: 'Deposit', loadComponent: unavailable },
-  { path: 'withdraw', title: 'Withdraw', loadComponent: unavailable },
+  { path: 'deposit', title: 'Deposit', //TODO: should I use the fancier page title that the customers use?
+    data: { operation: 'deposit' },
+    loadComponent: accountTransaction },
+  { path: 'withdraw', title: 'Withdraw', 
+    data: { operation: 'withdraw' },
+    loadComponent: accountTransaction },
   { path: 'transfer', title: 'Transfer', loadComponent: unavailable },
 ];
 

@@ -5,9 +5,12 @@ const unavailable = () =>
 
 export const accountsRoutes: Routes = [
   { path: '', pathMatch: 'full', title: 'Accounts', 
-    loadComponent: () => import('./views/account-list/account-list').then((m) => m.AccountList), //TODO: see if this copying of customer accounts works
+    loadComponent: () => import('../admin/views/account-list/account-list').then((m) => m.AccountList), //TODO: see if this copying of customer accounts works
   },
-  { path: ':id', title: 'Account details', loadComponent: unavailable },
+  { path: ':id', title: 'Account details', 
+    loadComponent: () =>
+      import('../admin/views/account-details/account-details').then((m) => m.AccountDetails),
+  },
 ];
 
 

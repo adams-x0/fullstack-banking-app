@@ -4,6 +4,23 @@
   @if (admin(); as user) { <!--TODO: is this necessary? i mean is this different from the authGuard? maybe it is. or maybe it is a feature from before I fixed the authguard or roleguard to delay rendering until session update was done. idk -->
     <!--<p>admin-dashboard works!</p>-->
     <app-admin-profile-summary [admin]="user" />
+    <app-admin-account-overview [summary]="summary()" (retry)="request.reload()" />
+    <section class="surface stack">
+      <h2>Customer directory</h2>
+      <p>Find customers and view their associated accounts and balances.</p>
+      <div>
+        <a class="btn btn--primary" [routerLink]="routes.customers">View customers</a>
+      </div>
+    </section>
+    <section class="surface stack">
+      <h2>Account application review</h2>
+      <p>Open the employee applications area to review pending applications.</p>
+      <div>
+        <a class="btn btn--secondary" [routerLink]="routes.applications">
+          Pending application review
+        </a>
+      </div>
+    </section>
   } @else {
     <p>An administrator session is required. <a [routerLink]="login">Sign in</a></p>
   }

@@ -1,0 +1,117 @@
+<a class="btn btn--ghost btn--sm back-link" [routerLink]="routes.accounts">
+  <span aria-hidden="true">←</span> Back to My Accounts
+</a>
+
+<header class="page-header">
+  <div>
+    <span class="eyebrow">Customer</span>
+    <h1>Account Details</h1>
+    <p class="text-muted">Balance, status, and ownership for one bank account.</p>
+  </div>
+  <div class="btn-group">
+    <button
+      type="button"
+      class="btn btn--secondary refresh"
+      [disabled]="isLoading()"
+      (click)="refresh()"
+    >
+      {{ isLoading() ? 'Refreshing…' : 'Refresh' }}
+    </button>
+  </div>
+</header>
+
+@switch (state()) {
+  @case ('invalid') {
+    <app-empty-state
+      title="Invalid Account Link"
+      description="This account link is not valid. Choose an account from My Accounts."
+      actionLabel="Return to My Accounts"
+      (actionRequested)="backToAccounts()"
+    />
+  }
+  @case ('unavailable') {
+    <app-empty-state
+      title="Account Unavailable"
+      description="The requested bank account could not be found or is unavailable to your current banking profile."
+      actionLabel="Return to My Accounts"
+      (actionRequested)="backToAccounts()"
+    />
+  }
+  @case ('error') {
+    <div class="stack">
+      <app-error-message title="We couldn't load this account" [message]="errorMessage()" />
+      <div>
+        <button type="button" class="btn btn--secondary retry" (click)="refresh()">
+          Try again
+        </button>
+      </div>
+    </div>
+  }
+  @default {
+    @if (isLoading()) {
+      <app-loading-spinner
+        [label]="account() ? 'Refreshing account details' : 'Loading account details'"
+      />
+    }
+
+    @if (account(); as current) {
+      <div class="stack details" [class.is-refreshing]="isLoading()" [attr.aria-busy]="isLoading()">
+        <section class="summary" aria-label="Account summary">
+          @if (card(); as summary) {
+            <app-account-card [account]="summary" />
+          }
+          @if (current.type === 'JOINT') {
+            <p class="text-sm text-muted shared-note">
+              Shared account balance: all owners of this joint account use the same balance.
+            </p>
+          }
+          <dl class="dates">
+            <div>
+              <dt>Applied on</dt>
+              <dd>{{ formatDate(current.appliedAt) }}</dd>
+            </div>
+            <div>
+              <dt>Reviewed on</dt>
+              <dd>
+                {{ current.reviewedAt ? formatDate(current.reviewedAt) : 'Not reviewed yet' }}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <app-account-ownership [account]="current" [currentUserId]="currentUserId()" />
+
+        <section class="card">
+          <header class="card__header">
+            <h2 class="card__title">Available Actions</h2>
+          </header>
+          <div class="card__body">
+            @let can = actions();
+            @if (transactions.length && !can.restriction) {
+              <div class="btn-group actions">
+                @for (link of transactions; track link.action) {
+                  @if (!isLoading() && can[link.key]) {
+                    <a
+                      class="btn btn--secondary"
+                      [routerLink]="link.route"
+                      [queryParams]="{ accountId: current.id }"
+                      [attr.aria-label]="
+                        link.label + ' ' + link.preposition + ' account ' + current.id
+                      "
+                      >{{ link.label }}</a
+                    >
+                  }
+                }
+              </div>
+            } @else if (!can.restriction) {
+              <p class="text-sm text-muted">Online transactions are not available yet.</p>
+            }
+            @if (can.restriction; as reason) {
+              <p class="text-sm text-muted unavailable-note">{{ reason }}</p>
+            }
+          </div>
+        </section>
+      </div>
+    }
+  }
+}
