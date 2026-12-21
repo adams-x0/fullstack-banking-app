@@ -19,6 +19,7 @@ import { toAccountCardData, type Account } from '../../../accounts/models/accoun
 import { AccountService } from '../../../accounts/services/account.service';
 import { getAccountActions } from '../../../accounts/utils/account-eligibility.utils';
 import { filterAccounts } from '../../../accounts/utils/account-filter.utils';
+import { ADMIN_FINANCIAL_LINKS } from '../../../../core/constants/admin-destinations';
 
 /** loading = a request is running; loaded = the last request succeeded; error = it failed. */
 type LoadState = 'loading' | 'loaded' | 'error';
@@ -40,7 +41,7 @@ export class AccountList {
   private readonly router = inject(Router);
 
   private readonly destinations = inject(CUSTOMER_DESTINATIONS);
-  protected readonly transactions = FINANCIAL_LINKS.filter((link) =>
+  protected readonly transactions = ADMIN_FINANCIAL_LINKS.filter((link) =>
     this.destinations.transactions.includes(link.action),
   );
   protected readonly applications = APPLICATION_LINKS.filter((link) =>

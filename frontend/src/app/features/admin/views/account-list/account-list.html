@@ -47,6 +47,7 @@
       />
     }
 
+<!--
     @if (state() === 'loaded' && accounts().length === 0) {
       <app-empty-state
         title="No Bank Accounts"
@@ -55,6 +56,7 @@
         (actionRequested)="trackApplications()"
       />
     }
+      --> <!--TODO: change this? since trackApplications goes to a customer thing -->
 
     @if (state() === 'loaded' && accounts().length > 0 && items().length === 0) {
       <app-empty-state

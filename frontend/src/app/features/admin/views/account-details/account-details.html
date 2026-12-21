@@ -110,7 +110,15 @@
               <p class="text-sm text-muted unavailable-note">{{ reason }}</p>
             }
           </div>
+
         </section>
+          @if (canCancel()) {
+            <a
+                  class="btn btn--secondary"
+                  (click)="cancelAccount(accountId());"
+                  > ADMIN CANCEL ACCOUNT </a
+                >
+          }                        
       </div>
     }
   }

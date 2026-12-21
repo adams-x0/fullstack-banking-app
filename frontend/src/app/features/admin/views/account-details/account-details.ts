@@ -18,6 +18,7 @@ import { AccountOwnershipInfo } from '../../../accounts/components/account-owner
 import { toAccountCardData, type Account } from '../../../accounts/models/account.model';
 import { AccountService } from '../../../accounts/services/account.service';
 import { getAccountActions } from '../../../accounts/utils/account-eligibility.utils';
+import { AdminService } from '../../services/admin-service';
 
 type LoadState = 'loading' | 'loaded' | 'invalid' | 'unavailable' | 'error';
 
@@ -47,6 +48,7 @@ export class AccountDetails {
   private readonly accountService = inject(AccountService);
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
+  private readonly adminService = inject(AdminService)
 
   private readonly destinations = inject(ADMIN_DESTINATIONS);
   protected readonly transactions = ADMIN_FINANCIAL_LINKS.filter((link) =>
@@ -155,5 +157,27 @@ export class AccountDetails {
       );
       this.state.set('error');
     }
+  }
+
+  cancelAccount(id : number | String) {
+    //window.alert('cancellation sent')
+
+    //this.adminService.cancelAccount(id)
+    this.adminService.cancelAccount(id as number).subscribe({
+      next: () => {
+        window.alert("Successfully Cancelled Account");
+        //window.alert(x.toString());
+        //window.alert(JSON.stringify(x));
+      },
+      error: (x) => {
+        //window.alert("error");
+        window.alert(x.toString());
+        //window.alert(x);
+      }
+    })
+  }
+
+  canCancel() : boolean{
+    return (this.account()?.status == "APPROVED" || this.account()?.status == "PENDING") && this.account()?.balanceCents == 0;
   }
 }
