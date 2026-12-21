@@ -31,8 +31,8 @@ export const adminRoutes: Routes = [
     loadChildren: () => import('../accounts/accounts.routes').then((m) => m.accountsRoutes),
   },
   { path: 'applications', title: 'Applications', 
-    loadChildren: () =>
-      import('../applications/applications.routes').then((m) => m.applicationsRoutes),
+    loadComponent: () =>
+      import('./views/application-review/application-review').then((m) => m.ApplicationReview),
   },
   {
     path: 'transactions',

@@ -54,6 +54,16 @@ export class AccountList {
     computation: (): readonly Account[] => [],
   });
   protected readonly errorMessage = signal('');
+  
+  protected role = signal('');
+
+  getRole(){
+    this.session.getRole().subscribe({
+      next: (x) => {
+        return x;
+      }
+    })
+  }
 
   /**
    * Search and filter criteria. Kept in memory only (never in browser storage), kept
@@ -85,9 +95,20 @@ export class AccountList {
         if (x = 'ADMIN') {
           this.routes = APP_ROUTES.admin;
         }
+        if (x != null) {
+          this.role.set(x);
+        }
       }
     })
-
+    /*
+    this.session.getRole().subscribe({
+      next: (x) => {
+        if (x != null) {
+          this.role.set(x);
+        }
+      }
+    })
+      */
   }
 
   /** Loads the accounts again. Ignored while a request is already running. */

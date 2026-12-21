@@ -95,7 +95,7 @@ export class AccountTransaction {
   protected readonly operation: AmountOperation =
     this.route.snapshot.data['operation'] === 'withdraw' ? 'withdraw' : 'deposit';
   protected readonly text = OPERATIONS[this.operation];
-  protected readonly routes = APP_ROUTES.customer;
+  protected routes : any = APP_ROUTES.customer;
   protected readonly formatBalance = formatBalance;
   protected readonly noApprovedAccount = ACTION_UNAVAILABLE_MESSAGES.noApprovedAccount;
 
@@ -196,6 +196,13 @@ export class AccountTransaction {
         if (customer?.role === 'CUSTOMER' || customer?.role === 'ADMIN') this.load();
       });
     });
+    this.session.getRole().subscribe({
+      next: (x) => {
+        if (x = 'ADMIN') {
+          this.routes = APP_ROUTES.admin;
+        }
+      }
+    })
   }
 
   private resetForm() {

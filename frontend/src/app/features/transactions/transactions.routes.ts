@@ -16,7 +16,12 @@ export const transactionsRoutes: Routes = [ //TODO: see if copying customer tran
   { path: 'withdraw', title: 'Withdraw', 
     data: { operation: 'withdraw' },
     loadComponent: accountTransaction },
-  { path: 'transfer', title: 'Transfer', loadComponent: unavailable },
+  { path: 'transfer', title: 'Transfer', 
+    /*loadComponent: () =>
+      import('../admin/views/admin-transfer/admin-transfer').then((m) => m.AdminTransfer), },*/
+    data: { operation: 'transfer' },
+    loadComponent: accountTransaction 
+  },
 ];
 
 /** /customer/transactions: the signed-in customer's own money operations (customer guards apply). */
