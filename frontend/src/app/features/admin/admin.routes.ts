@@ -17,12 +17,13 @@ export const adminRoutes: Routes = [
     path: 'applications',
     title: pageTitle('Application review'),
     loadComponent: () =>
-      import('../employee/views/application-review/application-review').then((m) => m.ApplicationReview
+      import('../employee/views/application-review/application-review').then(
+        (m) => m.ApplicationReview,
       ),
-    },
+  },
   {
     path: 'transactions',
     loadChildren: () =>
-      import('../transactions/transactions.routes').then((m) => m.transactionsRoutes),
+      import('../transactions/transactions.routes').then((m) => m.adminTransactionsRoutes),
   },
 ];
