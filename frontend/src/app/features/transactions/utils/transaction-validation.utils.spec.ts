@@ -169,6 +169,11 @@ describe('transaction validation', () => {
       [new ApiError(500, 'DATABASE_ERROR', 'x'), true],
       [new ApiError(504, 'UNKNOWN_ERROR', 'x'), true],
       [new ApiError(502, 'INVALID_RESPONSE', 'x'), true],
+      // Regression: a 200 whose body Angular could not parse arrives as an error with status 200.
+      [new ApiError(200, 'UNKNOWN_ERROR', 'x'), true],
+      [new ApiError(201, 'UNKNOWN_ERROR', 'x'), true],
+      [new ApiError(299, 'UNKNOWN_ERROR', 'x'), true],
+      [new ApiError(300, 'UNKNOWN_ERROR', 'x'), false],
       [new ApiError(400, 'BAD_REQUEST', 'x'), false],
       [new ApiError(403, 'ACCESS_DENIED', 'x'), false],
       [new ApiError(404, 'RESOURCE_NOT_FOUND', 'x'), false],
