@@ -95,11 +95,11 @@ describe('AdminTransactionService', () => {
       ]);
     });
 
-    it('treats a body that is not a list as no accounts', () => {
-      let result: Account[] | undefined;
-      service.getAccounts().subscribe((accounts) => (result = accounts));
-      requests.expectOne('/api/v1/bank/accounts').flush({ unexpected: true });
-      expect(result).toEqual([]);
+    it('rejects an entirely unreadable account collection', () => {
+      let error: unknown;
+      service.getAccounts().subscribe({ error: (e) => (error = e) });
+      requests.expectOne('/api/v1/bank/accounts').flush([{ unexpected: true }]);
+      expect(error).toMatchObject({ code: 'INVALID_RESPONSE' });
     });
 
     it('can leave the shared banner to the page', () => {

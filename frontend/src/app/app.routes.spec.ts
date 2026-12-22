@@ -251,17 +251,34 @@ describe('prepared dashboard routes in a test-only router', () => {
     },
   );
 
+  it('loads real admin summary counts and links to the staff and banking workflows', async () => {
+    signInForDashboardRoute('/admin/dashboard');
+    const harness = await RouterTestingHarness.create('/admin/dashboard');
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bank/accounts').flush([
+      { accountId: 1, status: 'PENDING', accountType: 'INDIVIDUAL', balance: 0 },
+      { accountId: 2, status: 'APPROVED', accountType: 'JOINT', balance: 1 },
+    ]);
+    await harness.fixture.whenStable();
+    const root = harness.routeNativeElement!;
+    expect(
+      Array.from(root.querySelectorAll('main .metrics dd'), (el) => el.textContent?.trim()),
+    ).toEqual(['2', '1', '1']);
+    for (const path of ['accounts', 'customers', 'applications', 'transactions']) {
+      expect(root.querySelector('main a[href="/admin/' + path + '"]')).toBeTruthy();
+    }
+    http.expectNone('/api/accounts');
+  });
+
   it.each([
-    ['/customer/transactions', 'Transactions'],
-    ['/customer/transactions/transfer', 'Transfer'],
+    ['/customer/transactions', 'My Bank Accounts'],
+    ['/customer/transactions/transfer', 'Transfer funds'],
     ['/admin/customers', 'Customers'],
     ['/admin/customers/42', 'Customer details', '42'],
   ])('resolves the nested lazy route %s', async (url, heading, id?: string) => {
     signInForDashboardRoute(url);
     const harness = await RouterTestingHarness.create(url);
-    expect(
-      harness.routeNativeElement?.querySelector('main h1')?.textContent,
-    ).toBe(heading);
+    expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe(heading);
 
     let leaf: ActivatedRouteSnapshot = TestBed.inject(Router).routerState.snapshot.root;
     while (leaf.firstChild) {

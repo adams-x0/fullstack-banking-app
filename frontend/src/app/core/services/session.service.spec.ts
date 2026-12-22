@@ -7,6 +7,7 @@ import { ApiError } from '../models/api-error.model';
 import type { SessionUser } from '../models/session-user.model';
 import { AuthService } from './auth.service';
 import { CsrfTokenService } from './csrf-token.service';
+import { NotificationService } from './notification.service';
 import { SessionService } from './session.service';
 
 describe('SessionService', () => {
@@ -208,6 +209,18 @@ describe('SessionService', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith(APP_ROUTES.login, {
       replaceUrl: true,
     });
+  });
+
+  it.each([7, 8])('shows a rejected write only to the same verified customer (%i)', (userId) => {
+    auth.getCurrentUser.mockReturnValue(of({ ...customer, userId }));
+    session.setUser(customer);
+    session.reconcileCustomerSession('/api/accounts/transfer', true);
+    const message = TestBed.inject(NotificationService).error();
+    if (userId === customer.userId) expect(message).toContain('rejected your request');
+    else expect(message).toBeNull();
+    session.clear();
+    expect(TestBed.inject(NotificationService).error()).toBeNull();
+    expect(auth.getCurrentUser).toHaveBeenCalledTimes(1);
   });
 
   it.each([

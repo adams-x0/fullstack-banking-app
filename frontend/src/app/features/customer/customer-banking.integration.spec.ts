@@ -65,7 +65,7 @@ describe('customer banking through production routes', () => {
     harness.detectChanges();
   }
 
-  for (const operation of ['deposit', 'withdraw']) {
+  for (const operation of ['deposit', 'withdraw', 'transfer']) {
     const path = '/customer/transactions/' + operation;
     it(
       operation + ' uses the selected eligible account once and refreshes the dashboard',
@@ -78,7 +78,7 @@ describe('customer banking through production routes', () => {
         expect(root.querySelector('.metrics dd')?.textContent).toBe('$150.00');
         expect(root.textContent).toContain('Shared balance');
         expect(root.querySelector('app-sidebar a[href="' + path + '"]')).toBeTruthy();
-        expect(root.querySelector('a[href*="/transfer"],a[href*="/applications/"]')).toBeNull();
+        expect(root.querySelectorAll('app-customer-quick-actions a')).toHaveLength(8);
         await follow(harness, 'app-customer-quick-actions a[href="' + path + '"]', path);
         readAccounts().flush(accounts);
         harness.detectChanges();
@@ -99,7 +99,16 @@ describe('customer banking through production routes', () => {
           root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
           harness.detectChanges();
         };
-        review();
+        if (operation === 'transfer') {
+          const destination = root.querySelector<HTMLInputElement>('#tx-destination')!;
+          for (const id of ['', 'abc', '42', '999']) {
+            destination.value = id;
+            destination.dispatchEvent(new Event('input'));
+            review();
+            if (id !== '999') expect(dialog.hasAttribute('open')).toBe(false);
+          }
+          expect(dialog.textContent).toContain('from account 42 to account 999');
+        } else review();
         dialog.querySelector<HTMLButtonElement>('button[autofocus]')!.click();
         harness.detectChanges();
         http.expectNone((req) => req.method === 'POST' || req.url === '/api/auth/csrf');
@@ -110,11 +119,21 @@ describe('customer banking through production routes', () => {
         confirm.click();
         harness.detectChanges();
         http.expectOne('/api/auth/csrf').flush(token);
-        const write = http.expectOne({ method: 'POST', url: '/api/accounts/42/' + operation });
+        const write = http.expectOne({
+          method: 'POST',
+          url:
+            operation === 'transfer' ? '/api/accounts/transfer' : '/api/accounts/42/' + operation,
+        });
         expect(write.request.headers.get(token.headerName)).toBe(token.token);
-        expect(write.request.body).toEqual({ amount: 5.25 });
+        expect(write.request.body).toEqual(
+          operation === 'transfer'
+            ? { sourceAccountId: 42, destinationAccountId: 999, amount: 5.25 }
+            : { amount: 5.25 },
+        );
         const balance = operation === 'deposit' ? 55.25 : 44.75;
         write.flush({ ...joint, balance });
+        if (operation === 'transfer')
+          readAccounts().flush([individual, { ...joint, balance }, pending]);
         harness.detectChanges();
         expect(root.querySelector('#tx-balance')?.textContent).toContain('$' + balance);
         expect(root.querySelector('app-success-message')).toBeTruthy();

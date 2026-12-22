@@ -1,9 +1,6 @@
 import { Routes } from '@angular/router';
 import { pageTitle } from '../../core/constants/branding';
 
-const unavailable = () =>
-  import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
-
 const accountTransaction = () =>
   import('./views/account-transaction/account-transaction').then((m) => m.AccountTransaction);
 
@@ -47,7 +44,7 @@ export const adminTransactionsRoutes: Routes = [
 
 /** /customer/transactions: the signed-in customer's own money operations (customer guards apply). */
 export const customerTransactionsRoutes: Routes = [
-  { path: '', pathMatch: 'full', title: 'Transactions', loadComponent: unavailable },
+  { path: '', pathMatch: 'full', redirectTo: '/customer/accounts' },
   {
     path: 'deposit',
     title: pageTitle('Deposit'),
@@ -60,5 +57,10 @@ export const customerTransactionsRoutes: Routes = [
     data: { operation: 'withdraw' },
     loadComponent: accountTransaction,
   },
-  { path: 'transfer', title: 'Transfer', loadComponent: unavailable },
+  {
+    path: 'transfer',
+    title: pageTitle('Transfer'),
+    data: { operation: 'transfer' },
+    loadComponent: accountTransaction,
+  },
 ];

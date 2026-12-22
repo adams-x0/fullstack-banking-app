@@ -267,6 +267,7 @@ describe('AdminAccountDetails', () => {
       page.confirm();
       page.answer(account({ status: 'APPROVED' }));
       expect(page.text()).toContain('Account 1001 is now Approved.');
+      expect(page.text()).not.toContain('Account cancelled');
       expect(page.text()).not.toContain('is now Cancelled');
     });
 

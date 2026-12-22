@@ -139,7 +139,7 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
             const customerDenied = failure.status === 403 && code === 'ACCESS_DENIED';
             if ((sessionConflict || customerDenied) && startedAs?.role === 'CUSTOMER' &&
                 /^\/api\/accounts(?:\/|$)/.test(path)) {
-                if (startedAs === session.user()) session.reconcileCustomerSession(path);
+                if (startedAs === session.user()) session.reconcileCustomerSession(path, request.method === 'POST');
             } else if (expired) {
                 if (startedAs === session.user()) session.handleSessionExpiration();
             } else if (!request.context.get(HANDLE_ERROR_INLINE) && startedAs === session.user()) {

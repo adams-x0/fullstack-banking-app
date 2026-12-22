@@ -39,7 +39,7 @@ The dashboard branches are mounted under authentication and role guards. See [ro
 
 These lists follow the backend permissions in `backend/README.md`: employees approve applications but do not move money. Spring Boot still enforces every permission; hiding a link only keeps users from reaching pages that would return "Access denied". Transactions is an expandable group. It opens on its own when the current page is inside it.
 
-Customer application and transaction shortcuts use [shared availability settings](customer-dashboard.md#connecting-a-completed-destination). Deposit and Withdraw are enabled (BANK-55); Transfer and the application forms stay hidden until their views ship. The transaction group appears only when at least one implemented action is eligible.
+Customer application and transaction shortcuts use [shared availability settings](customer-dashboard.md#customer-destinations). Both application forms are enabled. Deposit, Withdraw and Transfer require an eligible account. The transaction group appears only when at least one implemented action is eligible.
 
 ## Adding a page to the navigation
 
@@ -85,7 +85,3 @@ Successful logout clears the local user and CSRF state and returns to
 `/login`. An explicitly expired session also clears local state. If logout
 cannot be confirmed, banking content stays hidden and the dashboard
 displays an error with a **Retry logout** action.
-
-## Pages not built yet
-
-Every navigation link already has a route in the feature routing files. Pages whose feature is not built yet show `RouteUnavailable`. When a feature is ready, its owner replaces that route's `loadComponent`.

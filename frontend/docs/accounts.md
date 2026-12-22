@@ -71,10 +71,10 @@ ngOnInit() {
 - **Cards** reuse the shared `AccountCard` and status badge. Joint accounts show a "Shared balance" note.
 - **Actions:** View Details for every account. Implemented Deposit, Withdraw and Transfer links only for `APPROVED` accounts, linked as `?accountId=<id>` for the transaction pages to read. Other accounts show why (see "Account action eligibility"). Each account is checked on its own.
 - **Search and filters:** see "Account search and filters" below.
-- Customer routes run under the authentication and customer guards. The tracker is read-only. New application links require a working form in the [destination configuration](customer-dashboard.md#connecting-a-completed-destination).
+- Customer routes run under the authentication and customer guards. The tracker is read-only. Both new application forms use the [destination configuration](customer-dashboard.md#customer-destinations).
 - AccountService maps each accessible ID once, keeping the last row. A details response must match the requested ID. The service discards late data when the session identity changes, including a new login by the same customer.
 - The sidebar uses eligible action names from the current session's latest account read. It makes no extra account requests. Loading, failure or a session change removes those shortcuts. A details read evaluates only the selected account. Account-specific financial links disappear while refreshing.
-- BANK-55 enables Deposit and Withdraw for approved accounts. Transfer stays hidden until BANK-56 supplies the view. An unreadable account collection shows a load error. Only a successful empty array represents no accounts.
+- Approved accounts offer Deposit, Withdraw and Transfer. All three links carry the source account ID. An unreadable account collection shows a load error. Only a successful empty array represents no accounts.
 
 
 ## Account details page

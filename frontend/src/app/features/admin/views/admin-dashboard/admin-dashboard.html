@@ -4,6 +4,12 @@
     <app-admin-profile-summary [admin]="user" />
     <app-admin-account-overview [summary]="summary()" (retry)="request.reload()" />
     <section class="surface stack">
+      <h2>Financial operations</h2>
+      <div>
+        <a class="btn btn--secondary" [routerLink]="routes.transactions">Manage transactions</a>
+      </div>
+    </section>
+    <section class="surface stack">
       <h2>Customer directory</h2>
       <p>Find customers and view their associated accounts and balances.</p>
       <div>

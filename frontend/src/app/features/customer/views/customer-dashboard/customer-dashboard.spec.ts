@@ -245,8 +245,7 @@ describe('CustomerDashboard', () => {
     http.expectOne(invitationsUrl).flush([]);
     await harness.fixture.whenStable();
     expect(root.querySelector('.metrics dd')?.textContent).toBe('$50.00');
-    // Accounts, applications, invitations, plus the finished deposit and withdraw pages.
-    expect(root.querySelectorAll('app-customer-quick-actions a')).toHaveLength(5);
+    expect(root.querySelectorAll('app-customer-quick-actions a')).toHaveLength(8);
     for (const url of ['/customer/accounts', '/customer/accounts/42']) {
       await harness.navigateByUrl(url);
       http
@@ -255,8 +254,8 @@ describe('CustomerDashboard', () => {
       await harness.fixture.whenStable();
       expect(root.querySelector('a[href*="/transactions/deposit"]')).not.toBeNull();
       expect(
-        root.querySelector('a[href*="/transactions/transfer"], a[href*="/applications/"]'),
-      ).toBeNull();
+        root.querySelector('main a[href="/customer/transactions/transfer?accountId=42"]'),
+      ).toBeTruthy();
     }
     await harness.navigateByUrl('/customer/dashboard');
     http.expectOne('/api/accounts').flush([

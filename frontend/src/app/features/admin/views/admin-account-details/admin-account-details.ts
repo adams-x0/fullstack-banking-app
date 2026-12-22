@@ -151,7 +151,7 @@ export class AdminAccountDetails {
         this.account.set(result);
         const status = STATUS_LABELS[result.status] ?? 'Unknown';
         this.cancellation.set({
-          state: 'success',
+          state: result.status === 'CANCELLED' ? 'success' : 'refused',
           message: `Account ${result.id} is now ${status}.`,
         });
         // Reload so everything on the page comes from the server's current record.

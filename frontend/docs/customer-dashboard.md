@@ -13,7 +13,7 @@ The dashboard reads the customer from `SessionService.user()`. Login populates t
 | CustomerDashboard | Owns separate account and invitation resources keyed by the verified session identity, including a new login with the same user ID. A new visit reloads both lists once. Changing customer or leaving the view cancels outstanding reads. |
 | CustomerProfileSummary | Greets the user by username and displays the role label and shared user icon. A blank username gets a generic greeting. The session contract provides no personal names or email. |
 | CustomerAccountOverview | Displays counts, approved balance and up to three AccountCards in service order. Links to the list and individual details. Emits retry to the parent. |
-| CustomerQuickActions | Links to accounts, application status and invitations even with no approved accounts. Money actions require both eligibility and an implemented transaction view. The two application submission forms are still unavailable. |
+| CustomerQuickActions | Links to accounts, application status and invitations even with no approved accounts. Money actions require both eligibility and an implemented transaction view. Both application forms are available regardless of account approval. |
 | PendingApplicationsInvitations | Shows pending accounts with AccountStatusBadge, type, application date when present and detail links. Accepts independent invitation state. Both previews show up to three items and the full count when loaded. |
 
 ### Accounts and balances
@@ -28,20 +28,13 @@ PENDING accounts represent applications in progress, including joint accounts vi
 
 Account loading uses LoadingSpinner. Empty results show zero totals, EmptyState and no pending applications. A failed request keeps the profile, navigation and invitations independent. The global interceptor supplies the error banner. The overview offers one retry for all account-dependent sections without repeating the server error. Eligibility remains unknown while loading or after a failure.
 
-`/customer/accounts` and `/customer/accounts/:id` render the existing list and detail views. Both the invitation preview and quick actions link to `/customer/invitations` using APP_ROUTES. The following destinations still resolve to RouteUnavailable.
+`/customer/accounts` and `/customer/accounts/:id` render the existing list and detail views. Both the invitation preview and quick actions link to `/customer/invitations` using APP_ROUTES.
 
-| Destination under /customer | Integration still needed |
-| --- | --- |
-| applications/individual, applications/joint | BANK-50 must supply the two forms. Enable INDIVIDUAL and JOINT independently. |
-| transactions/transfer | BANK-56 must supply the workflow. Enable TRANSFER separately. |
+### Customer destinations
 
-### Connecting a completed destination
+The eight actions open accounts, application status, invitations, individual application, joint application, deposit, withdrawal and transfer. The dashboard, sidebar and account views share `CUSTOMER_DESTINATIONS`. Both application links work even when the account list fails. Financial links require an eligible approved account. List and detail actions pass `?accountId=` as a hint that the form validates against current accounts.
 
-1. Replace the corresponding placeholder in the feature route array. Check direct navigation and refresh with the customer guards enabled. Customer transaction routes now have their own array (`customerTransactionsRoutes`), so customer-only views stay out of the admin area.
-2. Add the matching value to the appropriate list in `CUSTOMER_DESTINATIONS` in `core/constants/customer-destinations.ts`. Deposit and Withdraw are enabled. The application list is empty. The dashboard, sidebar and account views share this configuration. Tests can supply a subset independently.
-3. Application links work even if account retrieval fails. Financial links additionally require BANK-46 eligibility. Dashboard links omit `accountId` so the destination must provide account selection. Card links pass the ID as a hint. Recheck it against accessible eligible accounts.
-4. After a confirmed deposit or withdrawal, the form displays the returned balance and offers View account and Back to dashboard. The dashboard reloads accounts and invitations once on return. Each mounted view reads current server data once. Avoid a separate pre-navigation read. If a future workflow stays on its own page, refresh its affected data there. Never resubmit a failed operation automatically.
-5. Verify the actual successful operation and updated balances or statuses before closing the dependency. Navigation tests with configured destinations only establish the link contract.
+Returning to the dashboard loads both current lists. A confirmed transfer also refreshes accessible balances on the form. Refreshing never resubmits a write.
 
 ### Application status
 

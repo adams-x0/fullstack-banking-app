@@ -14,7 +14,7 @@ Angular uses path-based routes. The root hosts the global dismissible notificati
 
 ## Protected dashboard hierarchy
 
-The production router mounts Dashboard Layout with authentication and per-role guards. The customer dashboard, accounts, account details, application tracker and invitations have real views. The pending preview opens `/customer/applications?status=PENDING` and Quick Actions opens `/customer/applications`. `/customer/transactions/deposit` and `/customer/transactions/withdraw` open the deposit and withdrawal page. `/admin/transactions` and its deposit, withdraw and transfer routes open the administrator transaction pages. `/customer/transactions` and `/customer/transactions/transfer` still render Route Unavailable.
+The production router mounts Dashboard Layout with authentication and per-role guards. The customer dashboard, accounts, account details, application tracker and invitations have real views. The pending preview opens `/customer/applications?status=PENDING` and Quick Actions opens `/customer/applications`. `/customer/transactions/deposit` and `/customer/transactions/withdraw` open the deposit and withdrawal page. `/admin/transactions` and its deposit, withdraw and transfer routes open the administrator transaction pages. `/customer/transactions` redirects to My Accounts. The transfer form opens at `/customer/transactions/transfer`. The administrator dashboard links to the shared staff directory, application review, account management and financial operations.
 
 ```text
 Dashboard Layout (no path segment)
@@ -37,7 +37,7 @@ Dashboard Layout (no path segment)
 │   └── /employee/applications
 └── /admin → /admin/dashboard
     ├── /admin/dashboard
-    ├── /admin/customers
+    ├── /admin/customers and /admin/customers/:id
     ├── /admin/accounts
     ├── /admin/accounts/:id
     ├── /admin/applications
@@ -51,7 +51,7 @@ Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is i
 
 ## Customer navigation
 
-The [customer destination configuration](customer-dashboard.md#connecting-a-completed-destination) controls unfinished links independently. Direct requests to reserved routes still run both guards and show Route Unavailable. The customer sidebar omits empty groups. Account cards route to `/customer/accounts/:id`. Configured financial shortcuts on the list and details pass `?accountId=<id>`. Dashboard and sidebar shortcuts leave selection to the transaction page.
+The [customer destination configuration](customer-dashboard.md#customer-destinations) controls the application and transaction links. The customer sidebar omits empty groups. Account cards route to `/customer/accounts/:id`. Configured financial shortcuts on the list and details pass `?accountId=<id>`. Dashboard and sidebar shortcuts leave selection to the transaction page.
 
 ## Integrating feature views and guards
 
@@ -88,4 +88,4 @@ On the first visit to an authentication, protected or Access Denied route, `Sess
 
 Child guards require each area's own role. For a shared route, pair `authGuard` with `roleGuard` and set `data.roles` to a known role or a nonempty list such as `['EMPLOYEE', 'ADMIN']`. Missing or invalid permissions deny access. Spring Security remains responsible for endpoint authorization.
 
-Login rechecks the requested internal path against the verified role. Supported query parameters and fragments survive. External URLs, unsupported paths, extra outlets and matrix parameters fall back to the role dashboard. A registered placeholder still renders Route Unavailable.
+Login rechecks the requested internal path against the verified role. Supported query parameters and fragments survive. External URLs, unsupported paths, extra outlets and matrix parameters fall back to the role dashboard.

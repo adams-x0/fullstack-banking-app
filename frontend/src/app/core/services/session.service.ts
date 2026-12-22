@@ -32,6 +32,7 @@ import { SESSION_CHANGED_KEY } from './session-change';
  */
 type SessionStatus = 'initializing' | 'verifying' | 'authenticated' | 'unauthenticated' | 'verification-error';
 
+const rejectedWriteMessage = 'The bank rejected your request. Check your account before submitting again.';
 const expiredMessage = 'Your session expired. Please sign in again.';
 const verificationMessage = 'We could not verify your session. Refresh the page to try again.';
 
@@ -154,7 +155,7 @@ export class SessionService {
 
   /** Drop the entire protected outlet, including any forms and pending confirmations.
    * Recreate it only after verification. Never replay the failed HTTP operation. */
-  reconcileCustomerSession(path: string): void {
+  reconcileCustomerSession(path: string, writeRejected = false): void {
     const user = this.user();
     if (this.verifying || !user || this.logoutState() !== 'idle') return;
     const conflict = user.userId + ':' + path;
@@ -166,7 +167,12 @@ export class SessionService {
       return;
     }
     this.lastConflict = conflict;
-    this.verifySession().subscribe();
+    this.verifySession().subscribe((verified) => {
+      // Reconciliation replaces the form, including any inline refusal it displayed.
+      if (writeRejected && verified?.role === 'CUSTOMER' && verified.userId === user.userId) {
+        this.notifications.showError(rejectedWriteMessage);
+      }
+    });
   }
 
   retryVerification(): void {
@@ -287,6 +293,9 @@ export class SessionService {
     this.restoring = undefined;
     this.verifying = undefined;
     this.version++;
+    if (user !== this.user() && this.notifications.error() === rejectedWriteMessage) {
+      this.notifications.clear();
+    }
     this.currentUser.set(user);
     this.statusValue.set(user ? 'authenticated' : 'unauthenticated');
   }

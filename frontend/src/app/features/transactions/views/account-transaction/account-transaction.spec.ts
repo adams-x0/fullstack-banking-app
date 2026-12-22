@@ -63,7 +63,7 @@ describe('AccountTransaction', () => {
           { path: 'customer/accounts/:id', children: [] },
         ]),
         { provide: AccountService, useValue: { getAccounts } },
-        { provide: TransactionService, useValue: { deposit, withdraw } },
+        { provide: TransactionService, useValue: { deposit, withdraw, transfer: vi.fn(send) } },
       ],
     });
     TestBed.inject(SessionService).setUser({ userId: 7, role: 'CUSTOMER', username: 'sam' });
@@ -471,5 +471,29 @@ describe('AccountTransaction', () => {
         expect(deposit).toHaveBeenCalledTimes(1);
       },
     );
+  });
+
+  it('blocks overdrawn transfers and requires a balance check after an uncertain transfer', async () => {
+    const page = await setup('/customer/transactions/transfer?accountId=1002');
+    page.loadAccounts();
+    const destination = page.$<HTMLInputElement>('#tx-destination')!;
+    destination.value = '123';
+    destination.dispatchEvent(new Event('input'));
+    page.type('25.01');
+    page.review();
+    expect(page.text()).toContain('Insufficient funds');
+    expect(page.dialogOpen()).toBe(false);
+    page.type('2.50');
+    page.review();
+    page.confirm();
+    page.fail(new ApiError(0, 'UNKNOWN_ERROR', 'network'));
+    expect(page.text()).toContain("couldn't confirm");
+    page.review();
+    expect(page.dialogOpen()).toBe(false);
+    expect(sends).toHaveLength(1);
+    page.$<HTMLButtonElement>('.refresh')!.click();
+    page.loadAccounts();
+    expect(page.$<HTMLInputElement>('#tx-amount')!.value).toBe('');
+    expect(sends).toHaveLength(1);
   });
 });

@@ -69,12 +69,12 @@ describe('AdminAccountService', () => {
       expect(accounts[1].ownership.appliedByUserId).toBe(77);
     });
 
-    it('treats a body that is not a list as no readable accounts', async () => {
+    it('distinguishes an unreadable list from an empty list', async () => {
       const result = firstValueFrom(service.getAccounts());
       const request = http.expectOne('/api/v1/bank/accounts');
       expect(request.request.context.get(HANDLE_ERROR_INLINE)).toBe(false);
       request.flush({ unexpected: true });
-      expect(await result).toEqual([]);
+      expect((await failure(result)).code).toBe('INVALID_RESPONSE');
     });
   });
 

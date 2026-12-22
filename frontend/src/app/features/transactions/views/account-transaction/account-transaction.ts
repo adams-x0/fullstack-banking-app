@@ -22,13 +22,24 @@ import {
   isOutcomeUnknown,
   MAX_AMOUNT_CENTS,
   parseAmount,
+  TRANSACTION_MESSAGES,
+  validateAccountId,
 } from '../../utils/transaction-validation.utils';
 
-/** Which page this is. Set by the route's data: { operation: 'deposit' | 'withdraw' }. */
-export type AmountOperation = 'deposit' | 'withdraw';
+/** Which page this is. Set by the route's data: { operation: 'deposit' | 'withdraw' | 'transfer' }. */
+export type AmountOperation = 'deposit' | 'withdraw' | 'transfer';
 
-/** The words that differ between the two pages. */
+/** The words that differ between the pages. */
 const OPERATIONS = {
+  transfer: {
+    action: 'TRANSFER',
+    title: 'Transfer funds',
+    intro: 'Send money from an approved account. Check the receiving account ID carefully.',
+    label: 'Transfer',
+    noun: 'transfer',
+    preposition: 'from',
+    done: 'transferred',
+  },
   deposit: {
     action: 'DEPOSIT',
     title: 'Deposit funds',
@@ -53,12 +64,18 @@ type LoadState = 'loading' | 'loaded' | 'error';
 
 type Submission =
   | { state: 'idle' | 'saving' }
-  | { state: 'confirm'; accountId: string; amountCents: number; balanceCents: number | null }
+  | {
+      state: 'confirm';
+      destinationId: string;
+      accountId: string;
+      amountCents: number;
+      balanceCents: number | null;
+    }
   | { state: 'success'; message: string; accountId: string }
   | { state: 'refused' | 'unknown'; message: string };
 
 /**
- * /customer/transactions/deposit and /customer/transactions/withdraw.
+ * Customer deposits, withdrawals and transfers.
  *
  * 1. Loads the customer's accounts and offers only the ones that allow this action
  *    (APPROVED, accepted ownership: getEligibleAccounts). ?accountId=1001 preselects one.
@@ -93,7 +110,11 @@ export class AccountTransaction {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly operation: AmountOperation =
-    this.route.snapshot.data['operation'] === 'withdraw' ? 'withdraw' : 'deposit';
+    this.route.snapshot.data['operation'] === 'transfer'
+      ? 'transfer'
+      : this.route.snapshot.data['operation'] === 'withdraw'
+        ? 'withdraw'
+        : 'deposit';
   protected readonly text = OPERATIONS[this.operation];
   protected readonly routes = APP_ROUTES.customer;
   protected readonly formatBalance = formatBalance;
@@ -112,6 +133,15 @@ export class AccountTransaction {
   protected readonly selected = computed(
     () => this.eligible().find((account) => account.id === this.selectedId()) ?? null,
   );
+  protected readonly destinationId = signal('');
+  protected readonly destinationErrors = computed(() => {
+    if (this.operation !== 'transfer') return [];
+    const id = this.destinationId();
+    if (!validateAccountId(id).valid) return ['Enter a valid receiving account ID.'];
+    if (id === this.selectedId()) return [TRANSACTION_MESSAGES.sameAccount];
+    return [];
+  });
+
   protected readonly amountText = signal('');
   /** Errors appear only after the first submit, not while the user is still typing. */
   protected readonly showErrors = signal(false);
@@ -130,7 +160,7 @@ export class AccountTransaction {
     const balance = this.selected()?.balanceCents ?? null;
     // An unknown balance can't be checked here; the backend still checks it.
     if (balance === null) return [];
-    if (this.operation === 'withdraw' && amount.value > balance) {
+    if (this.operation !== 'deposit' && amount.value > balance) {
       return [`Insufficient funds. The available balance is ${formatBalance(balance)}.`];
     }
     if (this.operation === 'deposit' && balance + amount.value > MAX_AMOUNT_CENTS) {
@@ -152,6 +182,9 @@ export class AccountTransaction {
   protected readonly confirmation = computed(() => {
     const request = this.submission();
     if (request.state !== 'confirm') return '';
+    if (this.operation === 'transfer') {
+      return `Transfer ${formatBalance(request.amountCents)} from account ${request.accountId} to account ${request.destinationId}?`;
+    }
     return (
       `${this.text.label} ${formatBalance(request.amountCents)} ${this.text.preposition} ` +
       `account ${request.accountId}? Current balance: ${formatBalance(request.balanceCents)}.`
@@ -202,6 +235,7 @@ export class AccountTransaction {
     this.submission.set({ state: 'idle' });
     this.selectedId.set('');
     this.amountText.set('');
+    this.destinationId.set('');
     this.showErrors.set(false);
   }
 
@@ -220,6 +254,7 @@ export class AccountTransaction {
           if (this.submission().state === 'unknown') {
             this.submission.set({ state: 'idle' });
             this.amountText.set('');
+            this.destinationId.set('');
             this.showErrors.set(false);
           }
           this.accounts.set(accounts);
@@ -236,6 +271,11 @@ export class AccountTransaction {
   protected chooseAccount(event: Event) {
     this.clearPreviousResult();
     this.selectedId.set((event.target as HTMLSelectElement).value);
+  }
+
+  protected typeDestination(event: Event) {
+    this.clearPreviousResult();
+    this.destinationId.set((event.target as HTMLInputElement).value);
   }
 
   protected typeAmount(event: Event) {
@@ -257,10 +297,12 @@ export class AccountTransaction {
     this.showErrors.set(true);
     const account = this.selected();
     const amount = this.amount();
-    if (!account || !amount.valid || this.amountErrors().length) return;
+    if (!account || !amount.valid || this.destinationErrors().length || this.amountErrors().length)
+      return;
     this.submission.set({
       state: 'confirm',
       accountId: account.id,
+      destinationId: this.destinationId(),
       amountCents: amount.value,
       balanceCents: account.balanceCents,
     });
@@ -285,9 +327,18 @@ export class AccountTransaction {
     const input = { accountId: request.accountId, amountCents: request.amountCents };
     const options = { handleErrorInline: true };
     const call =
-      this.operation === 'deposit'
-        ? this.transactions.deposit(input, options)
-        : this.transactions.withdraw(input, options);
+      this.operation === 'transfer'
+        ? this.transactions.transfer(
+            {
+              sourceAccountId: request.accountId,
+              destinationAccountId: request.destinationId,
+              amountCents: request.amountCents,
+            },
+            options,
+          )
+        : this.operation === 'deposit'
+          ? this.transactions.deposit(input, options)
+          : this.transactions.withdraw(input, options);
 
     const originalLink = this.requestedId();
     this.pending = call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -298,6 +349,7 @@ export class AccountTransaction {
           list.map((existing) => (existing.id === account.id ? account : existing)),
         );
         this.amountText.set('');
+        this.destinationId.set('');
         this.showErrors.set(false);
         if (this.requestedId() !== originalLink) {
           this.selectedId.set('');
@@ -308,8 +360,10 @@ export class AccountTransaction {
           accountId: account.id,
           message:
             `${formatBalance(request.amountCents)} ${this.text.done} ${this.text.preposition} ` +
-            `account ${account.id}. New balance: ${formatBalance(account.balanceCents)}.`,
+            `account ${account.id}${request.destinationId ? ' to account ' + request.destinationId : ''}. New balance: ${formatBalance(account.balanceCents)}.`,
         });
+        // A joint or individually owned destination may have changed too.
+        if (this.operation === 'transfer') this.load();
       },
       error: (error: unknown) => {
         if (this.session.user() !== customer) return;

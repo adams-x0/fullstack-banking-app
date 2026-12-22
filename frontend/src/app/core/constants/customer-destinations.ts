@@ -13,7 +13,10 @@ export const CUSTOMER_DESTINATIONS = new InjectionToken<CustomerDestinations>(
   'Customer destinations',
   {
     providedIn: 'root',
-    factory: () => ({ applications: [], transactions: ['DEPOSIT', 'WITHDRAW'] }),
+    factory: () => ({
+      applications: ['INDIVIDUAL', 'JOINT'],
+      transactions: ['DEPOSIT', 'WITHDRAW', 'TRANSFER'],
+    }),
   },
 );
 

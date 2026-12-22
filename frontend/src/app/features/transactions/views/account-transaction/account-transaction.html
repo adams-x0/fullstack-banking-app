@@ -50,7 +50,9 @@
         <form class="card form" novalidate (submit)="review($event)">
           <div class="card__body stack">
             <div class="form-field">
-              <label class="form-label" for="tx-account">Account</label>
+              <label class="form-label" for="tx-account">{{
+                operation === 'transfer' ? 'Source account' : 'Account'
+              }}</label>
               <select
                 class="form-control"
                 id="tx-account"
@@ -80,6 +82,27 @@
               />
             </div>
 
+            @if (operation === 'transfer') {
+              <div class="form-field">
+                <label class="form-label" for="tx-destination">Receiving account ID</label>
+                <input
+                  id="tx-destination"
+                  class="form-control"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  aria-describedby="tx-destination-errors"
+                  [attr.aria-invalid]="showErrors() && destinationErrors().length ? 'true' : null"
+                  [value]="destinationId()"
+                  [disabled]="saving()"
+                  (input)="typeDestination($event)"
+                />
+                <app-form-error
+                  messageId="tx-destination-errors"
+                  [clientMessages]="destinationErrors()"
+                  [show]="showErrors()"
+                />
+              </div>
+            }
             <div class="form-field">
               <label class="form-label" for="tx-amount">Amount</label>
               <p class="form-hint" id="tx-amount-hint">In US dollars, up to two decimal places.</p>

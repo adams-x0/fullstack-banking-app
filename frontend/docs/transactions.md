@@ -1,6 +1,6 @@
 # Transactions (service and validation)
 
-`features/transactions/` holds the service, request models and checks for deposits, withdrawals and transfers. The deposit and withdrawal page (BANK-55) uses them; the transfer page (BANK-56) comes later. The checks are role-neutral so the admin workflows can reuse them.
+`features/transactions/` holds the service, request models and checks for deposits, withdrawals and transfers. BANK-55 and BANK-56 share one customer transaction form. The checks are role-neutral so the admin workflows can reuse them.
 
 ## Files
 
@@ -11,7 +11,7 @@
 | `services/transaction-client.ts` | `TransactionClient`: the shared request logic (checks first, sends once, never retries, verifies the answer). Each subclass names its endpoint. |
 | `services/transaction.service.ts` | `TransactionService`: `deposit()`, `withdraw()`, `transfer()` for the signed-in customer (`/api/accounts`) |
 | `services/admin-transaction.service.ts` | `AdminTransactionService`: `getAccounts()`, `deposit()`, `withdraw()`, `transfer()` for administrators (`/api/v1/bank/accounts`) |
-| `views/account-transaction/` | `AccountTransaction`: the customer deposit and withdrawal page |
+| `views/account-transaction/` | `AccountTransaction`: the customer deposit, withdrawal and transfer page |
 | `views/admin-transaction/` | `AdminTransaction`: the admin deposit, withdrawal and transfer page |
 | `views/admin-transactions-home/` | `AdminTransactionsHome`: `/admin/transactions`, links to the three admin operations |
 | `transactions.routes.ts` | `customerTransactionsRoutes` (customer) and `adminTransactionsRoutes` (admin) |
@@ -81,12 +81,12 @@ submit(text: string, accountId: string) {
 
 - Every backend refusal arrives with the same code, `BAD_REQUEST`, so the page cannot tell "insufficient funds" from "account not approved". Distinct codes (e.g. `INSUFFICIENT_FUNDS`) would need a backend change agreed with the team.
 
-## Deposit and withdrawal page
+## Customer transactions
 
-`/customer/transactions/deposit` and `/customer/transactions/withdraw` open the same component, `AccountTransaction`; the route's `data: { operation }` picks the words and the service call. Both routes sit behind the customer guards. Deposit and Withdraw are switched on in `CUSTOMER_DESTINATIONS`, so the dashboard, sidebar, account list and account details link to them.
+`/customer/transactions/deposit` and `/customer/transactions/withdraw` share `AccountTransaction` with `/customer/transactions/transfer`. The route's `data: { operation }` picks the words and the service call. All three routes sit behind the customer guards. Deposit, Withdraw and Transfer are switched on in `CUSTOMER_DESTINATIONS`, so the dashboard, sidebar, account list and account details link to them.
 
 1. **Accounts:** loads `GET /api/accounts` and offers only accounts that allow the action (`getEligibleAccounts`: `APPROVED` with accepted ownership). `?accountId=1001` (from the account pages) preselects that account if it is eligible; otherwise the page says it can't be used, without saying whether it exists. A single eligible account is selected automatically only when the link omits the ID. Changing the ID on an open form resets the draft and checks the new ID against eligible accounts. No eligible account: "No eligible accounts" with a link to My Accounts.
-2. **Form:** shows the selected account's current balance. The amount uses `parseAmount`. When the balance is known, a withdrawal above it ("Insufficient funds…") and a deposit past the maximum balance are blocked. An unknown balance is left to the backend. Errors appear after the first submit, linked with `aria-describedby` / `aria-invalid`.
+2. **Form:** shows the selected account's current balance. The amount uses `parseAmount`. When the balance is known, a withdrawal or transfer above it ("Insufficient funds…") and a deposit past the maximum balance are blocked. An unknown balance is left to the backend. Errors appear after the first submit, linked with `aria-describedby` / `aria-invalid`.
 3. **Confirmation:** "Review deposit" opens `ConfirmationDialog` ("Deposit $25.00 to account 1001? Current balance: …"). Cancel sends nothing and keeps the amount.
 4. **Sending:** one call with `{ handleErrorInline: true }`, so the page shows the error instead of the shared banner. The form is disabled ("Processing…") until the answer arrives; a second click does nothing.
 
@@ -100,6 +100,8 @@ submit(text: string, accountId: string) {
 
 A successful response must identify the expected approved account and include a usable balance. A session change clears the previous customer's form and disconnects outstanding requests. Leaving the page cannot reverse a transaction already received by the server. Check the account before submitting again if the outcome is uncertain.
 
+For transfers, enter the receiving account ID. The confirmation shows both IDs and the amount. Spring checks the receiving account without disclosing another customer's balance. A successful transfer reloads the customer's accessible accounts so an owned destination also updates. An unreadable 2xx response requires a balance check.
+
 ## Administrator transactions
 
 `/admin/transactions` lists the three operations. `/admin/transactions/deposit`, `/withdraw` and `/transfer` open `AdminTransaction`; the route's `data: { operation }` picks the words and the call. The admin area's guards (signed in, role `ADMIN`) protect every route, so customers and employees reach Access Denied before any admin request is sent. Spring Security also limits `/api/v1/bank/**` to `ADMIN`.
@@ -108,7 +110,7 @@ A successful response must identify the expected approved account and include a 
 | --- | --- | --- |
 | Service and endpoints | `TransactionService`, `/api/accounts/...` | `AdminTransactionService`, `/api/v1/bank/accounts/...` |
 | Accounts offered | the customer's own approved accounts (`GET /api/accounts`) | every approved account, whoever owns it (`GET /api/v1/bank/accounts`) |
-| Operations | deposit, withdraw | deposit, withdraw, transfer |
+| Operations | deposit, withdraw, transfer | deposit, withdraw, transfer |
 
 Both pages share the checks (`parseAmount`, `isOutcomeUnknown`), the confirmation dialog, the inline errors and the "send once" rules.
 

@@ -41,17 +41,17 @@ export class AdminAccountService {
 
   /** Every account, as clean Account models. Unreadable records are left out. */
   getAccounts(options?: AdminAccountOptions): Observable<Account[]> {
-    return this.http
-      .get<AccountResponse[]>(ADMIN_ACCOUNTS_URL, { context: context(options) })
-      .pipe(
-        map((responses) =>
-          uniqueAccounts(
-            (Array.isArray(responses) ? responses : [])
-              .map(toAccount)
-              .filter((account): account is Account => account !== null),
-          ),
-        ),
-      );
+    return this.http.get<AccountResponse[]>(ADMIN_ACCOUNTS_URL, { context: context(options) }).pipe(
+      map((responses) => {
+        const accounts = Array.isArray(responses)
+          ? responses.map(toAccount).filter((account): account is Account => account !== null)
+          : [];
+        if (!Array.isArray(responses) || (responses.length && !accounts.length)) {
+          throw new ApiError(502, 'INVALID_RESPONSE', ADMIN_ACCOUNT_MESSAGES.invalidResponse);
+        }
+        return uniqueAccounts(accounts);
+      }),
+    );
   }
 
   /** One account. An invalid ID fails with status 400 without sending anything. */
