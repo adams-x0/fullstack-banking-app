@@ -1,0 +1,162 @@
+<a class="btn btn--ghost btn--sm back-link" [routerLink]="routes.accounts">
+  <span aria-hidden="true">←</span> Back to All Accounts
+</a>
+
+<header class="page-header">
+  <div>
+    <span class="eyebrow">Administrator</span>
+    <h1>Account Details</h1>
+    <p class="text-muted">Status, balance, review details and cancellation for one account.</p>
+  </div>
+  <div class="btn-group">
+    <button
+      type="button"
+      class="btn btn--secondary refresh"
+      [disabled]="isLoading() || saving()"
+      (click)="refresh()"
+    >
+      {{ isLoading() ? 'Refreshing…' : 'Refresh' }}
+    </button>
+  </div>
+</header>
+
+@let result = cancellation();
+@switch (result.state) {
+  @case ('success') {
+    <app-success-message title="Account cancelled" [message]="result.message" />
+  }
+  @case ('refused') {
+    <app-error-message title="Cancellation not completed" [message]="result.message" />
+  }
+  @case ('unknown') {
+    <app-error-message title="Not confirmed" [message]="result.message" />
+  }
+}
+
+@switch (state()) {
+  @case ('invalid') {
+    <app-empty-state
+      title="Invalid Account Link"
+      description="This account link is not valid. Choose an account from All Accounts."
+    />
+  }
+  @case ('not-found') {
+    <app-empty-state
+      title="Account Not Found"
+      [description]="'There is no account ' + accountId() + '. It may have been removed.'"
+    />
+  }
+  @case ('error') {
+    <div class="stack">
+      <app-error-message title="We couldn't load this account" [message]="errorMessage()" />
+      <div>
+        <button type="button" class="btn btn--secondary retry" (click)="refresh()">
+          Try again
+        </button>
+      </div>
+    </div>
+  }
+  @default {
+    @if (isLoading()) {
+      <app-loading-spinner [label]="account() ? 'Refreshing the account' : 'Loading the account'" />
+    }
+    @if (account(); as current) {
+      <div class="details stack" [class.is-refreshing]="isLoading()" [attr.aria-busy]="isLoading()">
+        <section class="card">
+          <div class="card__body summary">
+            @if (card(); as data) {
+              <app-account-card [account]="data" />
+            }
+          </div>
+        </section>
+
+        <section class="card">
+          <header class="card__header">
+            <h2 class="card__title">Application and review</h2>
+          </header>
+          <div class="card__body">
+            <dl class="dates">
+              <div>
+                <dt>Ownership type</dt>
+                <dd>{{ current.type === 'JOINT' ? 'Joint' : 'Individual' }}</dd>
+              </div>
+              <div>
+                <dt>Applied by</dt>
+                <dd class="applied-by">User #{{ current.ownership.appliedByUserId }}</dd>
+              </div>
+              <div>
+                <dt>Applied</dt>
+                <dd>{{ formatDate(current.appliedAt) }}</dd>
+              </div>
+              <div>
+                <dt>Reviewed by</dt>
+                <dd class="reviewed-by">
+                  {{
+                    current.ownership.reviewedByUserId === null
+                      ? 'Not reviewed'
+                      : 'User #' + current.ownership.reviewedByUserId
+                  }}
+                </dd>
+              </div>
+              <div>
+                <dt>Reviewed</dt>
+                <dd class="reviewed-at">{{ formatDate(current.reviewedAt) }}</dd>
+              </div>
+            </dl>
+            @if (current.type === 'JOINT') {
+              <p class="text-sm text-muted">
+                Joint account: the bank does not send the other owners' details to this page.
+              </p>
+            }
+          </div>
+        </section>
+
+        <section class="card">
+          <header class="card__header">
+            <h2 class="card__title">Cancellation</h2>
+          </header>
+          <div class="card__body stack">
+            @if (availability().allowed) {
+              <p class="text-sm text-muted mb-0">
+                This account can be cancelled. Its review history is kept.
+              </p>
+              <div>
+                <button
+                  type="button"
+                  class="btn btn--danger cancel-account"
+                  [disabled]="saving() || blocked() || isLoading()"
+                  (click)="askToCancel()"
+                >
+                  {{ saving() ? 'Cancelling…' : 'Cancel account' }}
+                </button>
+              </div>
+            } @else {
+              <p class="text-sm text-muted mb-0 cancel-reason">{{ availability().reason }}</p>
+            }
+            @if (blocked()) {
+              <p class="text-sm mb-0">Refresh the account before doing anything else.</p>
+            }
+          </div>
+        </section>
+      </div>
+    }
+  }
+}
+
+@let current = account();
+<app-confirmation-dialog
+  [open]="result.state === 'confirm'"
+  title="Cancel this account?"
+  [message]="
+    current
+      ? 'Cancel account ' +
+        current.id +
+        '? Its status will change to Cancelled and it can no longer be used. The review history is kept. This cannot be undone.'
+      : ''
+  "
+  tone="danger"
+  confirmLabel="Cancel account"
+  cancelLabel="Keep account"
+  (cancelled)="keepAccount()"
+  (confirmed)="confirmCancel()"
+/>

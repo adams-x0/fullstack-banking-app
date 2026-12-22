@@ -1,0 +1,90 @@
+<header class="page-header">
+  <div>
+    <span class="eyebrow">Administrator</span>
+    <h1>All Bank Accounts</h1>
+    <p class="text-muted">Every account in the bank, with its status and balance.</p>
+  </div>
+  <div class="btn-group">
+    <button
+      type="button"
+      class="btn btn--secondary refresh"
+      [disabled]="isLoading()"
+      (click)="refresh()"
+    >
+      {{ isLoading() ? 'Refreshing…' : 'Refresh' }}
+    </button>
+  </div>
+</header>
+
+@switch (state()) {
+  @case ('error') {
+    <div class="stack">
+      <app-error-message title="We couldn't load the accounts" [message]="errorMessage()" />
+      <div>
+        <button type="button" class="btn btn--secondary retry" (click)="refresh()">
+          Try again
+        </button>
+      </div>
+    </div>
+  }
+  @default {
+    @if (accounts().length) {
+      <app-account-filters
+        class="filters"
+        [(filter)]="criteria"
+        [total]="accounts().length"
+        [matching]="items().length"
+      />
+    }
+
+    @if (isLoading()) {
+      <app-loading-spinner
+        [label]="accounts().length ? 'Refreshing the accounts' : 'Loading the accounts'"
+      />
+    }
+
+    @if (state() === 'loaded' && accounts().length === 0) {
+      <app-empty-state title="No Bank Accounts" description="There are no bank accounts yet." />
+    }
+
+    @if (state() === 'loaded' && accounts().length > 0 && items().length === 0) {
+      <app-empty-state
+        class="no-matches"
+        title="No Matching Accounts"
+        description="No accounts match your current search and filter criteria."
+        actionLabel="Reset Filters"
+        (actionRequested)="resetFilters()"
+      />
+    }
+
+    @if (items().length) {
+      <ul
+        class="grid account-list"
+        [class.is-refreshing]="isLoading()"
+        [attr.aria-busy]="isLoading()"
+        aria-label="All bank accounts"
+      >
+        @for (item of items(); track item.account.id) {
+          <li class="account-item">
+            <app-account-card [account]="item.card" />
+            <p class="text-sm text-muted owner">
+              Applied by user #{{ item.account.ownership.appliedByUserId }}
+            </p>
+            @if (item.cancellable) {
+              <p class="text-sm cancellable">Eligible for cancellation</p>
+            }
+            <div class="btn-group actions">
+              <a
+                class="btn btn--secondary btn--sm"
+                [routerLink]="[routes.accounts, item.account.id]"
+                [attr.aria-label]="'View details for account ' + item.account.id"
+              >
+                View Details
+              </a>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+}

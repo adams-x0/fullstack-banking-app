@@ -10,7 +10,7 @@ export const adminRoutes: Routes = [
   { path: 'customers', title: 'Customers', loadComponent: unavailable },
   {
     path: 'accounts',
-    loadChildren: () => import('../accounts/accounts.routes').then((m) => m.accountsRoutes),
+    loadChildren: () => import('./admin-accounts.routes').then((m) => m.adminAccountsRoutes),
   },
   {
     // The admin parent route requires ADMIN. both areas render the same view.
