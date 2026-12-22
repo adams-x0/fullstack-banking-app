@@ -8,9 +8,13 @@
 | --- | --- |
 | `models/transaction.model.ts` | `AmountRequest`, `TransferRequest` (the JSON bodies), `AmountInput`, `TransferInput` (what pages pass in), `Validation<T>` |
 | `utils/transaction-validation.utils.ts` | `parseAmount`, `validateAmountCents`, `toApiAmount`, `validateAccountId`, `buildAmountRequest`, `buildTransferRequest`, `isOutcomeUnknown`, `MAX_AMOUNT_CENTS`, `TRANSACTION_MESSAGES` |
-| `services/transaction.service.ts` | `TransactionService`: `deposit()`, `withdraw()`, `transfer()` for the signed-in customer |
-| `views/account-transaction/` | `AccountTransaction`: the deposit and withdrawal page |
-| `transactions.routes.ts` | `customerTransactionsRoutes` (customer) and `transactionsRoutes` (admin placeholders) |
+| `services/transaction-client.ts` | `TransactionClient`: the shared request logic (checks first, sends once, never retries, verifies the answer). Each subclass names its endpoint. |
+| `services/transaction.service.ts` | `TransactionService`: `deposit()`, `withdraw()`, `transfer()` for the signed-in customer (`/api/accounts`) |
+| `services/admin-transaction.service.ts` | `AdminTransactionService`: `getAccounts()`, `deposit()`, `withdraw()`, `transfer()` for administrators (`/api/v1/bank/accounts`) |
+| `views/account-transaction/` | `AccountTransaction`: the customer deposit and withdrawal page |
+| `views/admin-transaction/` | `AdminTransaction`: the admin deposit, withdrawal and transfer page |
+| `views/admin-transactions-home/` | `AdminTransactionsHome`: `/admin/transactions`, links to the three admin operations |
+| `transactions.routes.ts` | `customerTransactionsRoutes` (customer) and `adminTransactionsRoutes` (admin) |
 
 ## Backend endpoints
 
@@ -24,7 +28,7 @@ Checked against `TransactionController`, `BankAccountTransactionDTO` and `Transa
 
 - The response is `AccountResponseDTO`, the same as `GET /api/accounts/{id}`, so it becomes an `Account` through `toAccount()`.
 - The user is never sent: the server reads it from the session. The CSRF token is added by `csrfInterceptor`.
-- Admins use `/api/v1/bank/accounts/...` instead. `TransactionService` never calls those URLs; an admin service can reuse the models and checks.
+- Admins use `/api/v1/bank/accounts/...` (same bodies and responses) through `AdminTransactionService`. `TransactionService` never calls those URLs, and customer pages never inject the admin service.
 
 ## Usage
 
@@ -94,3 +98,28 @@ submit(text: string, accountId: string) {
 | no connection, 5xx, unreadable success | "We couldn't confirm whether your deposit went through…" and a **Refresh balances** button. Review remains disabled until a successful balance refresh clears the amount. Refresh only reads accounts. No write is replayed. |
 
 A successful response must identify the expected approved account and include a usable balance. A session change clears the previous customer's form and disconnects outstanding requests. Leaving the page cannot reverse a transaction already received by the server. Check the account before submitting again if the outcome is uncertain.
+
+## Administrator transactions
+
+`/admin/transactions` lists the three operations. `/admin/transactions/deposit`, `/withdraw` and `/transfer` open `AdminTransaction`; the route's `data: { operation }` picks the words and the call. The admin area's guards (signed in, role `ADMIN`) protect every route, so customers and employees reach Access Denied before any admin request is sent. Spring Security also limits `/api/v1/bank/**` to `ADMIN`.
+
+| | Customer page | Admin page |
+| --- | --- | --- |
+| Service and endpoints | `TransactionService`, `/api/accounts/...` | `AdminTransactionService`, `/api/v1/bank/accounts/...` |
+| Accounts offered | the customer's own approved accounts (`GET /api/accounts`) | every approved account, whoever owns it (`GET /api/v1/bank/accounts`) |
+| Operations | deposit, withdraw | deposit, withdraw, transfer |
+
+Both pages share the checks (`parseAmount`, `isOutcomeUnknown`), the confirmation dialog, the inline errors and the "send once" rules.
+
+1. **Accounts:** offers `APPROVED` accounts only (`getEligibleAccounts`); pending, denied and cancelled accounts are not listed. `?accountId=1001` preselects the (source) account if it is eligible; otherwise the page says why.
+2. **Checks:** a valid amount; for a withdrawal or transfer, no more than the known source balance; for a deposit, the account's maximum balance; for a transfer, two different accounts and the receiving account's maximum balance. Unknown balances are left to the backend.
+3. **Confirmation summary:** e.g. "Transfer $1,000.00 from account 1001 (balance $7,500.00) to account 2002 (balance $25.00)?". Cancel sends nothing.
+4. **Sending:** one call, errors shown on the page (`handleErrorInline`). The form is locked while it runs, and a second click does nothing. If someone else signs in meanwhile, nothing is sent and late answers are ignored.
+
+| Answer | Page shows |
+| --- | --- |
+| success | the amount and the new balance from the server's answer, then every account is reloaded (a transfer also changes the receiving account) |
+| 400 | "The bank did not accept this transfer… Nothing was transferred." |
+| 404 | "An account in this transfer no longer exists… Nothing was transferred." |
+| other refusals (e.g. 403) | the safe message from `errorInterceptor` |
+| no connection, 5xx, unreadable success | "We couldn't confirm whether the transfer went through…". The form stays locked until **Refresh balances** reloads the accounts. Nothing is resent. |

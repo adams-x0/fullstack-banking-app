@@ -145,6 +145,38 @@ describe('prepared dashboard routes in a test-only router', () => {
     expect(harness.routeNativeElement?.textContent).toContain('No eligible accounts');
   });
 
+  it.each([
+    ['/admin/transactions/deposit', 'Deposit to an account'],
+    ['/admin/transactions/withdraw', 'Withdraw from an account'],
+    ['/admin/transactions/transfer', 'Transfer between accounts'],
+  ])('opens %s for an admin, reading accounts from the admin endpoint', async (url, heading) => {
+    signInForDashboardRoute(url);
+    const harness = await RouterTestingHarness.create(url);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bank/accounts').flush([]);
+    http.expectNone('/api/accounts');
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+    expect(
+      harness.routeNativeElement?.querySelector('main app-admin-transaction h1')?.textContent,
+    ).toBe(heading);
+    expect(harness.routeNativeElement?.textContent).toContain('No approved accounts');
+  });
+
+  it('opens the admin transactions page with links to all three operations', async () => {
+    signInForDashboardRoute('/admin/transactions');
+    const harness = await RouterTestingHarness.create('/admin/transactions');
+    const links = Array.from(
+      harness.routeNativeElement!.querySelectorAll('main app-admin-transactions-home a'),
+      (link) => link.getAttribute('href'),
+    );
+    expect(links).toEqual([
+      '/admin/transactions/deposit',
+      '/admin/transactions/withdraw',
+      '/admin/transactions/transfer',
+    ]);
+  });
+
   it('opens application tracking inside the guarded dashboard layout', async () => {
     signInForDashboardRoute('/customer/applications');
     const harness = await RouterTestingHarness.create('/customer/applications');
@@ -183,10 +215,6 @@ describe('prepared dashboard routes in a test-only router', () => {
     ['/admin/customers', 'Customers'],
     ['/admin/accounts', 'Accounts'],
     ['/admin/accounts/99', 'Account details', '99'],
-    ['/admin/transactions', 'Transactions'],
-    ['/admin/transactions/deposit', 'Deposit'],
-    ['/admin/transactions/withdraw', 'Withdraw'],
-    ['/admin/transactions/transfer', 'Transfer'],
   ])('resolves the nested lazy route %s', async (url, heading, id?: string) => {
     signInForDashboardRoute(url);
     const harness = await RouterTestingHarness.create(url);
@@ -248,6 +276,24 @@ describe('session restoration with production routes', () => {
       },
     );
   }
+
+  it.each(['CUSTOMER', 'EMPLOYEE'])(
+    'keeps %s out of the admin money operations before any admin request',
+    async (role) => {
+      getCurrentUser.mockReturnValue(of({ userId: 7, username: 'sam', role }));
+      const harness = await RouterTestingHarness.create('/admin/transactions');
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      for (const url of [
+        '/admin/transactions/deposit',
+        '/admin/transactions/withdraw',
+        '/admin/transactions/transfer',
+      ]) {
+        await harness.navigateByUrl(url);
+        expect(TestBed.inject(Router).url).toBe('/access-denied');
+      }
+      TestBed.inject(HttpTestingController).expectNone('/api/v1/bank/accounts');
+    },
+  );
 
   it('preserves the protected path, query and fragment on refresh', async () => {
     getCurrentUser.mockReturnValue(of({ userId: 7, username: 'sam', role: 'CUSTOMER' }));

@@ -7,12 +7,42 @@ const unavailable = () =>
 const accountTransaction = () =>
   import('./views/account-transaction/account-transaction').then((m) => m.AccountTransaction);
 
-/** /admin/transactions: placeholders until the admin workflows exist. */
-export const transactionsRoutes: Routes = [
-  { path: '', pathMatch: 'full', title: 'Transactions', loadComponent: unavailable },
-  { path: 'deposit', title: 'Deposit', loadComponent: unavailable },
-  { path: 'withdraw', title: 'Withdraw', loadComponent: unavailable },
-  { path: 'transfer', title: 'Transfer', loadComponent: unavailable },
+const adminTransaction = () =>
+  import('./views/admin-transaction/admin-transaction').then((m) => m.AdminTransaction);
+
+/**
+ * /admin/transactions: administrator money operations on any approved account.
+ * The admin area's guards (signed in, role ADMIN) protect every route here, and the views
+ * use AdminTransactionService (/api/v1/bank/accounts), never the customer endpoints.
+ */
+export const adminTransactionsRoutes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    title: pageTitle('Transactions'),
+    loadComponent: () =>
+      import('./views/admin-transactions-home/admin-transactions-home').then(
+        (m) => m.AdminTransactionsHome,
+      ),
+  },
+  {
+    path: 'deposit',
+    title: pageTitle('Admin deposit'),
+    data: { operation: 'deposit' },
+    loadComponent: adminTransaction,
+  },
+  {
+    path: 'withdraw',
+    title: pageTitle('Admin withdrawal'),
+    data: { operation: 'withdraw' },
+    loadComponent: adminTransaction,
+  },
+  {
+    path: 'transfer',
+    title: pageTitle('Admin transfer'),
+    data: { operation: 'transfer' },
+    loadComponent: adminTransaction,
+  },
 ];
 
 /** /customer/transactions: the signed-in customer's own money operations (customer guards apply). */

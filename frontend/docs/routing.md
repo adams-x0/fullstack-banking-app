@@ -14,7 +14,7 @@ Angular uses path-based routes. The root hosts the global dismissible notificati
 
 ## Protected dashboard hierarchy
 
-The production router mounts Dashboard Layout with authentication and per-role guards. The customer dashboard, accounts, account details, application tracker and invitations have real views. The pending preview opens `/customer/applications?status=PENDING` and Quick Actions opens `/customer/applications`. `/customer/transactions/deposit` and `/customer/transactions/withdraw` open the deposit and withdrawal page. Both application submission routes, `/customer/transactions`, `/customer/transactions/transfer` and all admin transaction routes still render Route Unavailable.
+The production router mounts Dashboard Layout with authentication and per-role guards. The customer dashboard, accounts, account details, application tracker and invitations have real views. The pending preview opens `/customer/applications?status=PENDING` and Quick Actions opens `/customer/applications`. `/customer/transactions/deposit` and `/customer/transactions/withdraw` open the deposit and withdrawal page. `/admin/transactions` and its deposit, withdraw and transfer routes open the administrator transaction pages. `/customer/transactions` and `/customer/transactions/transfer` still render Route Unavailable.
 
 ```text
 Dashboard Layout (no path segment)
@@ -47,7 +47,7 @@ Dashboard Layout (no path segment)
     └── /admin/transactions/transfer
 ```
 
-Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is in `layouts/dashboard-layout/dashboard-layout.routes.ts`. It uses `loadChildren` for the customer, employee, and admin route arrays. Customer delegates accounts, applications, and transactions to their feature route arrays. Admin keeps its own placeholder arrays (`accountsRoutes`, `transactionsRoutes`); customers use `customerAccountsRoutes` and `customerTransactionsRoutes`, so customer-only views never appear under `/admin`. The public shell lazy-loads `auth.routes.ts`. The root appends the error route definitions from `errors.routes.ts`; their components load on demand through `loadComponent`.
+Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is in `layouts/dashboard-layout/dashboard-layout.routes.ts`. It uses `loadChildren` for the customer, employee, and admin route arrays. Customer delegates accounts, applications, and transactions to their feature route arrays. Admin keeps its own arrays (`accountsRoutes`, `adminTransactionsRoutes`); customers use `customerAccountsRoutes` and `customerTransactionsRoutes`, so customer-only views never appear under `/admin` and admin views never appear under `/customer`. The public shell lazy-loads `auth.routes.ts`. The root appends the error route definitions from `errors.routes.ts`; their components load on demand through `loadComponent`.
 
 ## Customer navigation
 

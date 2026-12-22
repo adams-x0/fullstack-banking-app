@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.container {
+  max-inline-size: 48rem;
+}
+
+.operations {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.operation {
+  display: flex;
+  gap: var(--space-3, 0.75rem);
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.operation > span {
+  display: grid;
+}
