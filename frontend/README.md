@@ -1,6 +1,6 @@
-# BankingFrontend
+# Arcstone Bank frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The Angular 22 standalone SPA uses lazy role areas, signals, RxJS, HttpClient and shared design components. Customer, employee and administrator routes share DashboardLayout. See [supported features](../README.md) and the [route map](docs/routing.md).
 
 See the [Angular architecture guide](docs/architecture.md) for the directory structure and conventions for adding features.
 
@@ -12,7 +12,7 @@ See [bank accounts](docs/accounts.md) for the account service, models, and data 
 
 ## Local development
 
-In one PowerShell terminal, start Spring Boot from `backend/`. Set up the database as described in the [backend README](../backend/README.md).
+Use Node.js 26 and npm. For other runtimes consult the locked CLI engine range. In one PowerShell terminal, follow the [backend README](../backend/README.md#local-setup) to prepare local PostgreSQL and start Spring Boot from `backend/`.
 
 ```powershell
 .\mvnw.cmd clean "-Dmaven.compiler.proc=full" spring-boot:run
@@ -34,7 +34,7 @@ Open http://localhost:4200. During local development, Angular forwards `/api/**`
 curl.exe -i http://localhost:4200/api/auth/csrf
 ```
 
-Expect HTTP 200 and a JSON response with `headerName` set to `X-CSRF-TOKEN` and a `token` value. A fresh session also receives a `JSESSSIONID` cookie.
+Expect HTTP 200 and a JSON response with `headerName` set to `X-CSRF-TOKEN` and a `token` value. A fresh session also receives a `JSESSIONID` cookie.
 
 To verify login, use the same browser session for each request. Fetch `GET /api/auth/csrf`, send its token in the returned header on `POST /api/auth/login`, then call `GET /api/auth/me` and verify it returns the signed-in user. Fetch a fresh CSRF token after login before making another request that requires it.
 
@@ -59,49 +59,15 @@ npm.cmd run build
 
 The CSRF reuse test uses Angular's HTTP testing backend. It checks that login waits for the initial token, refreshes it once after login, and reuses the refreshed token on two later writes without another token request.
 
-## Code scaffolding
+## Regression and browser testing
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+The December 22 local build passed, with 792 Vitest tests in 61 files. Angular writes the production browser bundle to `dist/banking-frontend/browser`. Serving those files separately requires SPA fallback to index.html and forwarding `/api` on the same origin.
 
-```bash
-ng generate component component-name
-```
+Use the [demo checklist](../docs/demo.md) for a manual run against an isolated local database. The browser automation used for [release verification](../docs/release.md) ran outside the dependency manifest. There is no npm end-to-end script. The HTTP unit suite uses test doubles, so it cannot replace real session, proxy and database checks.
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Feature references
 
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
-
+- [Customer summary and quick actions](docs/customer-dashboard.md)
+- [Deposits, withdrawals, transfers and uncertain results](docs/transactions.md)
+- [Shared components](docs/shared-components.md) and [layout](docs/layouts.md)
+- [Backend REST table](../backend/README.md#api-overview)

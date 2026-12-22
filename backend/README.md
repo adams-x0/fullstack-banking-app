@@ -1,6 +1,6 @@
-# Spring Boot Banking App
+# Arcstone Bank API
 
-A REST API that simulates banking for customers, employees, and administrators. Built as a paired project using Spring Boot, Spring Security, Spring Data JPA, and PostgreSQL on AWS RDS.
+A REST API that simulates banking for customers, employees, and administrators. This local release uses Spring Boot, Spring Security, Spring Data JPA and PostgreSQL. See the [full-stack guide](../README.md).
 
 ## Features and roles
 
@@ -60,56 +60,45 @@ docs/                     Development progress notes
 
 ### Prerequisites
 
-- JDK 17
-- Git
-- An accessible PostgreSQL database; the project deployment uses AWS RDS
-- Postman for the demonstration
-- Internet access for Maven dependencies and the password-breach check during registration
+Use Git, a JDK (Java 17 target, JDK 21 verified), PowerShell and a local PostgreSQL server with `createdb` and `psql` on PATH. Maven Wrapper is included. Internet access is needed for dependencies and registration. Postman is optional.
 
-The Maven Wrapper is included; a separate Maven installation is not required.
-
-### 1. Clone the repository
+### 1. Open the backend
 
 ```powershell
-git clone https://github.com/adams-x0/spring-boot-banking.git
-cd spring-boot-banking
+git clone https://github.com/adams-x0/fullstack-banking-app.git
+Set-Location fullstack-banking-app/backend
 ```
 
-### 2. Choose a PostgreSQL database and schema
+If already cloned, start in `backend`. Use a new local database. The schema script creates tables and indexes once. Hibernate validates them on startup. There is no automatic schema creation.
 
-For the shared team setup, use the team's existing AWS RDS PostgreSQL database (`postgres`) and its `capstone_project` schema. The tables are already set up. Continue to step 3 with your team database connection details. The database login needs access to the schema and its tables, and your machine needs network access to RDS.
+### 2. Initialize an isolated database
 
-For a separate local database or a new environment, connect to the intended PostgreSQL database using DBeaver, pgAdmin, or psql. Use an empty schema. To initialize the default `capstone_project` schema, open [database/schema.sql](database/schema.sql) and add these lines immediately after the existing `begin;` in your SQL editor before executing the whole script once:
+In a new PowerShell terminal without inherited Spring datasource overrides, use a local role that can create a database. These commands target a PostgreSQL server listening on loopback. Choose a fresh database name for each independent test or demo environment. For an existing initialized local database, skip creation and schema import.
 
-```sql
-CREATE SCHEMA IF NOT EXISTS capstone_project;
-SET LOCAL search_path TO capstone_project;
+```powershell
+$db = 'arcstone_demo'
+$env:DB_USER = Read-Host 'Local PostgreSQL role'
+$env:DB_SCHEMA = 'public'
+$env:DB_URL = "jdbc:postgresql://127.0.0.1:5432/$db"
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Local database password' -AsSecureString)).Password
+createdb -h 127.0.0.1 -p 5432 -U $env:DB_USER $db
+if ($LASTEXITCODE) { throw 'Database creation failed. Check the role and database name.' }
+psql -h 127.0.0.1 -p 5432 -U $env:DB_USER -d $db -v ON_ERROR_STOP=1 -f database/schema.sql
+if ($LASTEXITCODE) { throw 'Schema initialization failed.' }
 ```
 
-The script creates `bank_users`, `accounts`, `account_owners`, and `bank_transactions`. Spring Boot validates those tables at startup. If you initialized a different schema, set `DB_SCHEMA` to its name before starting the app.
+The PostgreSQL utilities may prompt for the role password separately. Keep the terminal open for Maven. Close it when finished. Never commit local values, cookies or populated Postman environments. A standalone `.env` file is not automatically loaded.
 
-### 3. Configure environment variables
-
-Set these in the terminal that will launch the application, or in the IDE run configuration:
+### 3. Configuration reference
 
 | Variable | Purpose |
 | --- | --- |
-| `DB_URL` | JDBC URL, such as `jdbc:postgresql://<rds-endpoint>:5432/<database-name>` |
-| `DB_USER` | Database username; defaults to `postgres` |
-| `DB_PASSWORD` | Database password |
-| `DB_SCHEMA` | Optional Hibernate schema. Defaults to `capstone_project`. Set it to `public` or another schema for a separate local database. |
-| `DB_POOL_MAX_SIZE` | Optional connection-pool maximum; defaults to `10` |
-| `DB_POOL_MIN_IDLE` | Optional minimum idle connections; defaults to `5` |
+| `DB_URL` | JDBC URL for the selected PostgreSQL database |
+| `DB_USER`, `DB_PASSWORD` | Application database login. The user defaults to `postgres` |
+| `DB_SCHEMA` | Defaults to `capstone_project`. Use `public` for the local setup above |
+| `DB_POOL_MAX_SIZE`, `DB_POOL_MIN_IDLE` | HikariCP pool limits, defaulting to 10 and 5 respectively |
 
-PowerShell example with placeholders:
-
-```powershell
-$env:DB_URL = 'jdbc:postgresql://<rds-endpoint>:5432/<database-name>'
-$env:DB_USER = '<database-user>'
-$env:DB_PASSWORD = '<database-password>'
-```
-
-Use your actual values locally. Do not commit credentials or populated environment exports. A `.env` file alone is not loaded by the application configuration.
+**Persistence.** `bank_users` holds identities and roles. `accounts` records applicant, status, balance and review details. `account_owners` links users and accounts with a composite key and ownership status. `bank_transactions` references the acting user and source or destination accounts according to operation. Monetary values use decimal arithmetic. See [constraints and indexes](database/schema.sql).
 
 ### 4. Start the application
 
@@ -125,7 +114,7 @@ On macOS/Linux, use `./mvnw` instead of `.\mvnw.cmd`.
 
 ## Authentication and security
 
-Authentication uses an HTTP session (`JSESSIONID`), not a bearer token.
+Authentication uses an HTTP session (`JSESSIONID`).
 
 1. `GET /api/auth/csrf` and save the returned token.
 2. `POST /api/auth/login` with username/password JSON and `X-CSRF-TOKEN`.
@@ -168,7 +157,9 @@ Paths below are relative to the base URL. `{id}` represents an account ID.
 | POST | `/api/v1/bank/accounts/{id}/withdraw` | Admin withdrawal |
 | POST | `/api/v1/bank/accounts/transfer` | Admin transfer |
 
-Deposit and withdrawal bodies contain `amount`. Transfers contain `sourceAccountId`, `destinationAccountId`, and `amount`.
+Registration accepts `username`, `firstName`, `lastName`, `email` and `password`. Login accepts `username` and `password` and returns `userId`, `username` and `role`. Supply account IDs in the path for invitation decisions, approval, denial and cancellation, with no request body. There is no customer-detail write endpoint.
+
+Deposit and withdrawal send `{"amount":10.00}`. A transfer sends `{"sourceAccountId":1,"destinationAccountId":2,"amount":2.50}` using real account IDs. Spring derives the actor from the session. Financial responses contain the updated account, including `accountId`, `accountType`, `status` and `balance`. Transfer returns the source only. The two transaction prefixes share a controller and service. Spring restricts the bank transaction prefix to administrators and the service allows customers with accepted ownership or administrators on the shared operations.
 
 Application error responses use `code`, `message`, and `fieldErrors`. Examples include `VALIDATION_FAILED`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `ACCESS_DENIED`, and `RESOURCE_NOT_FOUND`. Customer account access returns `404` for missing or inaccessible accounts.
 
@@ -188,6 +179,10 @@ Start-Process '.\target\site\jacoco\index.html'
 ```
 
 Database environment variables and a reachable initialized database are needed for the application context test. Most business-rule tests mock repositories.
+
+### Local release verification
+
+On December 22, 2026, `mvn clean verify` passed 483 tests with zero failures, errors or skips against isolated PostgreSQL. See the [regression checklist](../docs/release.md). The earlier coverage and Postman figures below are historical.
 
 ### Recorded validation — December 4, 2026
 

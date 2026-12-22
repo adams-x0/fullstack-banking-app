@@ -1,6 +1,6 @@
 # Angular project architecture
 
-The Mighty Minions banking frontend uses a feature-based Angular structure. Each feature owns its views, business logic, and Spring Boot API integration. Application-wide infrastructure lives in `core`, reusable presentation and utilities live in `shared`, and application shells live in `layouts`.
+The Arcstone Bank frontend uses a feature-based Angular structure. Each feature owns its views, business logic, and Spring Boot API integration. Application-wide infrastructure lives in `core`, reusable presentation and utilities live in `shared`, and application shells live in `layouts`.
 
 ## Directory structure
 
@@ -104,6 +104,16 @@ Treat `401` on protected operations as a missing or expired session and `403` as
 | `employee` | Staff customer lookup and account approval or denial. Both employees and administrators can use these workflows. |
 | `admin` | Administrator-only account browsing and cancellation, plus entry points to authorized transaction actions. |
 | `errors` | Route-level error views such as access denied and not found. |
+
+## Identity and data flow
+
+The root component listens for the session change marker in browser storage. It hides the previous document and reloads so the server can identify the current session. SessionService restores identity through `/api/auth/me`. A stored username or role cannot authorize a route. The authentication guard checks sign-in before the role guard. Internal return URLs must be valid for the new role. A restored account ID is only a selection hint and must match a currently eligible account.
+
+Customer account reads populate the sidebar eligibility state. Dashboard totals count unique approved accounts and include a shared balance once. Invitation counts come from a separate request. Employee and administrator customer views share StaffCustomers and application review under different guarded parents. Admin account access uses AdminAccountService.
+
+The transaction views validate cents, capture the reviewed account IDs and amount, and disable repeat submissions. TransactionClient maps each successful response to the expected approved source. Network failures, server errors and unreadable successes lock review until balances are refreshed. Reverification after a denied customer write discards the old form. Only the same verified customer receives the refusal notice.
+
+See the [Spring controller contracts](../../backend/README.md#api-overview), [transaction guide](transactions.md) and [release evidence](../../docs/release.md).
 
 ## Adding a feature
 

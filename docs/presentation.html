@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arcstone Bank | Team demonstration</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#092535;color:#effaf7;font:clamp(16px,1.6vw,26px)/1.45 system-ui,sans-serif}main{max-width:1500px;margin:auto}section{padding:6vh 7vw;min-height:90vh;display:flex;flex-direction:column;justify-content:center}header,nav{display:flex;justify-content:space-between;align-items:center;gap:1em}header{font-size:.8em;letter-spacing:.08em;color:#83e2c6;text-transform:uppercase}h1{font-size:clamp(40px,5.4vw,90px);max-width:21ch;letter-spacing:-.045em;line-height:1.05;margin:.65em 0 .3em}p{margin:.3em 0;max-width:64ch;color:#d0e3e6}article{display:grid;grid-template-columns:repeat(3,1fr);gap:3vw;margin-top:5vh}div{border-top:3px solid #60c9ae;padding-top:1em}h2{margin:0 0 .45em;font-size:1.1em}article p{font-size:.88em}nav{position:sticky;bottom:0;background:#061c29;padding:14px 7vw;font-size:.78em}button{font:inherit;font-weight:650;border:0;border-radius:6px;background:#93edd0;color:#072637;padding:.55em 1em;cursor:pointer}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid white;outline-offset:4px}[hidden]{display:none}
+@media(max-width:740px){article{grid-template-columns:1fr;gap:1em}section{padding:2em 6vw}header{flex-wrap:wrap}}
+@page{size:landscape;margin:0}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:16pt}nav{display:none}section,section[hidden]{display:flex;break-after:page;height:99vh}section:last-child{break-after:auto}h1{font-size:43pt}article{grid-template-columns:repeat(3,1fr)}}
+</style>
+<main><section id="slide-1">
+<header><b>Arcstone Bank / 01</b><span>Project overview</span><span>Kaveh</span></header>
+<h1>One account, three perspectives</h1><p>A customer applies. An employee reviews. An administrator oversees the account.</p>
+<article><div><h2>Customer</h2><p>Open an individual or joint account and manage funds.</p></div>
+<div><h2>Employee</h2><p>Review customers, ownership and applications.</p></div>
+<div><h2>Administrator</h2><p>Operate across accounts and cancel eligible accounts.</p></div></article>
+</section>
+<section id="slide-2">
+<header><b>Arcstone Bank / 02</b><span>System architecture</span><span>Adams</span></header>
+<h1>Follow one request</h1><p>Angular 22 &rarr; Spring Boot 4.2 &rarr; PostgreSQL</p>
+<article><div><h2>Browser</h2><p>Standalone views use shared layout, role guards and HttpClient.</p></div>
+<div><h2>API</h2><p>Spring Security checks the session. Controllers accept DTOs and call services.</p></div>
+<div><h2>Persistence</h2><p>Spring Data JPA writes account changes and a ledger entry in one transaction.</p></div></article>
+</section>
+<section id="slide-3">
+<header><b>Arcstone Bank / 03</b><span>Database design</span><span>Alexander</span></header>
+<h1>Ownership is a relationship</h1><p>A joint account has one balance and multiple ownership records.</p>
+<article><div><h2>bank_users</h2><p>Each user has a role. The acting user comes from the session.</p></div>
+<div><h2>accounts + account_owners</h2><p>Account status and owner acceptance are independent. Joint approval requires all owners to accept.</p></div>
+<div><h2>bank_transactions</h2><p>Transfers lock both accounts in ID order and record the actor, amount and account IDs.</p></div></article>
+</section>
+<section id="slide-4">
+<header><b>Arcstone Bank / 04</b><span>Authentication and security</span><span>Adams</span></header>
+<h1>Who can move money?</h1><p>A valid session, a protected request and permission on the source are all required.</p>
+<article><div><h2>Sign in</h2><p>Spring rotates the session ID. Angular obtains a fresh CSRF token.</p></div>
+<div><h2>Authorize</h2><p>Spring checks roles and accepted ownership. Employees cannot move money.</p></div>
+<div><h2>Change identity</h2><p>Logout invalidates the session. Other tabs hide the old view and verify identity again.</p></div></article>
+</section>
+<section id="slide-5">
+<header><b>Arcstone Bank / 05</b><span>Customer demonstration</span><span>Binyam</span></header>
+<h1>Apply, invite, then transfer</h1><p>Use two customer profiles. Pause for employee approval before moving money.</p>
+<article><div><h2>Apply</h2><p>Submit individual and joint applications. Accept one invitation and decline another.</p></div>
+<div><h2>Confirm</h2><p>After approval, deposit $10.00 and withdraw $1.25. Review a $2.50 transfer to the joint account.</p></div>
+<div><h2>Reconcile</h2><p>Expect $6.25 individual and $2.50 joint. The dashboard counts the shared balance once.</p></div></article>
+</section>
+<section id="slide-6">
+<header><b>Arcstone Bank / 06</b><span>Employee demonstration</span><span>Adams</span></header>
+<h1>Review the application</h1><p>Find the applicant, inspect ownership and make a decision.</p>
+<article><div><h2>Directory</h2><p>Search by the fresh test username. Open the customer detail page.</p></div>
+<div><h2>Decision</h2><p>Approve the first individual account and the accepted joint account. Deny the second individual application.</p></div>
+<div><h2>Hand back</h2><p>Refresh the customer tracker. Return to the customer financial demonstration.</p></div></article>
+</section>
+<section id="slide-7">
+<header><b>Arcstone Bank / 07</b><span>Administrator demonstration</span><span>Alexander</span></header>
+<h1>Operate across accounts</h1><p>Show the directory and account details before confirming any changes.</p>
+<article><div><h2>Manage</h2><p>Cancel the pending zero-balance account with a declined invitation.</p></div>
+<div><h2>Move funds</h2><p>Deposit $0.50 to the individual account, transfer $0.50 to joint, then withdraw $0.50 from joint.</p></div>
+<div><h2>Verify</h2><p>The combined balance is still $8.75. A funded account cannot be cancelled.</p></div></article>
+</section>
+<section id="slide-8">
+<header><b>Arcstone Bank / 08</b><span>Regression evidence</span><span>Kaveh</span></header>
+<h1>1,275 automated tests passed</h1><p>Chrome also exercised the full stack with a disposable PostgreSQL database.</p>
+<article><div><h2>792 frontend</h2><p>61 Angular test files passed. The production bundle built successfully.</p></div>
+<div><h2>483 backend</h2><p>Maven verification completed with zero failures, errors or skips.</p></div>
+<div><h2>8 ledger rows</h2><p>Double clicks produced one write. An unreadable success required a balance refresh. CSRF denial produced no transfer.</p></div></article>
+</section>
+<section id="slide-9">
+<header><b>Arcstone Bank / 09</b><span>Scrum collaboration</span><span>Kaveh</span></header>
+<h1>From Jira work to reviewed main</h1><p>The team split work by feature and integrated against shared API contracts.</p>
+<article><div><h2>Coordinate</h2><p>Track acceptance criteria, dependencies and handoffs in Jira. Record the BANK-56 transfer takeover.</p></div>
+<div><h2>Integrate</h2><p>Review PR 26 before dependent PR 27. Combine Alexander's dashboard with shared staff views and Binyam's banking clients.</p></div>
+<div><h2>Verify</h2><p>Check each integration, run the role journeys and reconcile balances. Keep technical results separate from team sign-off.</p></div></article>
+</section>
+<section id="slide-10">
+<header><b>Arcstone Bank / 10</b><span>Results and next steps</span><span>Kaveh</span></header>
+<h1>Local workflows verified</h1><p>A working training system with controlled data and a documented release checklist.</p>
+<article><div><h2>Delivered</h2><p>Three role areas, eight customer quick actions, application review and financial operations.</p></div>
+<div><h2>Limits</h2><p>Chrome viewport checks and keyboard tests cover a subset of accessibility and browser behavior.</p></div>
+<div><h2>Next</h2><p>Rehearse together, agree on remaining limits and finalize the training submission. Future work includes broader accessibility and browser coverage.</p></div></article>
+</section></main>
+<nav aria-label="Slides"><button id="prev">&larr; Back</button><span aria-live="polite" id="count"></span><button id="next">Next &rarr;</button></nav>
+<script>
+const slides = [...document.querySelectorAll('section')];
+const prev = document.querySelector('#prev'), next = document.querySelector('#next');
+let current = 0;
+function show(index) {
+  current = Math.min(slides.length - 1, Math.max(index, 0));
+  slides.forEach((slide, i) => slide.hidden = i !== current);
+  document.querySelector('#count').textContent = (current + 1) + ' / ' + slides.length;
+  prev.disabled = current === 0;
+  next.disabled = current === slides.length - 1;
+  window.scrollTo(0,0);
+}
+prev.onclick = () => show(current - 1);
+next.onclick = () => show(current + 1);
+document.addEventListener('keydown', e => {
+  if(e.key === 'ArrowRight') show(current + 1);
+  if(e.key === 'ArrowLeft') show(current - 1);
+});
+show(0);
+</script></html>
