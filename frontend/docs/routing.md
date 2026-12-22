@@ -47,7 +47,7 @@ Dashboard Layout (no path segment)
     └── /admin/transactions/transfer
 ```
 
-Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is in `layouts/dashboard-layout/dashboard-layout.routes.ts`. It uses `loadChildren` for the customer, employee, and admin route arrays. Customer delegates accounts, applications, and transactions to their feature route arrays. Admin keeps its own arrays (`accountsRoutes`, `adminTransactionsRoutes`); customers use `customerAccountsRoutes` and `customerTransactionsRoutes`, so customer-only views never appear under `/admin` and admin views never appear under `/customer`. The public shell lazy-loads `auth.routes.ts`. The root appends the error route definitions from `errors.routes.ts`; their components load on demand through `loadComponent`.
+Each role redirect uses `pathMatch: 'full'`. The dashboard shell definition is in `layouts/dashboard-layout/dashboard-layout.routes.ts`. It uses `loadChildren` for the customer, employee, and admin route arrays. Customer delegates accounts, applications, and transactions to their feature route arrays. Admin keeps its own arrays (`adminAccountsRoutes`, `adminTransactionsRoutes`); customers use `customerAccountsRoutes` and `customerTransactionsRoutes`, so customer-only views never appear under `/admin` and admin views never appear under `/customer`. The public shell lazy-loads `auth.routes.ts`. The root appends the error route definitions from `errors.routes.ts`; their components load on demand through `loadComponent`.
 
 ## Customer navigation
 

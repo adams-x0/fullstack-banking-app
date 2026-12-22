@@ -64,7 +64,7 @@ ngOnInit() {
 
 ## Customer account list page
 
-`/customer/accounts` shows the signed-in customer's accounts (`views/account-list/`). `/admin/accounts` still uses `accountsRoutes` and is not affected.
+`/customer/accounts` shows the signed-in customer's accounts (`views/account-list/`). `/admin/accounts` is a separate admin page; see "Administrator accounts and cancellation" below.
 
 - **States:** loading → list, empty state ("No Bank Accounts" with a Track applications action), or error with **Try again**. An error is never shown as an empty list.
 - **Refresh** keeps the old cards visible but faded (`aria-busy`) and ignores extra clicks while a request is running. A failed refresh clears the old accounts so stale balances are not shown.
@@ -79,7 +79,7 @@ ngOnInit() {
 
 ## Account details page
 
-`/customer/accounts/:id` shows one account (`views/account-details/`). It reads the ID from the URL and loads it with `AccountService.getAccountById()`. `/admin/accounts/:id` still uses `accountsRoutes` and is not affected.
+`/customer/accounts/:id` shows one account (`views/account-details/`). It reads the ID from the URL and loads it with `AccountService.getAccountById()`. `/admin/accounts/:id` is a separate admin page; see "Administrator accounts and cancellation" below.
 
 - **Shows:** the shared `AccountCard` (type, ID, balance, status badge), applied and reviewed dates, ownership information, and available actions. Joint accounts show a "Shared account balance" note.
 - **Not shown:** the reviewing employee's ID, and any user IDs.
@@ -162,3 +162,36 @@ For a collection, such as the dashboard quick actions (`getCollectionAvailabilit
 - **Pure functions:** no API calls, no changes to the accounts, nothing stored in the browser.
 - **Not security:** hiding a button only guides the customer. The backend still rejects any operation on an account that isn't approved or isn't theirs.
 - Disabled quick actions use `aria-disabled` and `aria-describedby`, so screen readers read the reason. The message is announced when it changes (`aria-live`).
+
+## Administrator accounts and cancellation
+
+`features/admin/` holds the admin's view of every bank account (BANK-64). It never uses `AccountService`; customer pages never use `AdminAccountService`.
+
+| File | Purpose |
+| --- | --- |
+| `admin-accounts.routes.ts` | `adminAccountsRoutes`: `/admin/accounts` and `/admin/accounts/:id`, lazy-loaded under the admin area (signed in + `adminGuard`) |
+| `services/admin-account.service.ts` | `getAccounts()`, `getAccount(id)`, `cancelAccount(id)` |
+| `utils/account-cancellation.utils.ts` | `getCancellationAvailability(account)` returns `{ allowed, reason? }`; `canCancelAccount(account)` |
+| `views/admin-account-list/` | Every account with status badge, balance, applicant, an "Eligible for cancellation" note, search and filters (in the browser) |
+| `views/admin-account-details/` | One account with review details (applicant, reviewer, dates) and the cancellation flow |
+
+### Backend endpoints (ADMIN only)
+
+| Method | URL | Result |
+| --- | --- | --- |
+| GET | `/api/v1/bank/accounts` | Every account, whoever owns it |
+| GET | `/api/v1/bank/accounts/{id}` | One account. **400** for a bad ID, **404** if it does not exist |
+| POST | `/api/v1/bank/accounts/{id}/cancel` | No body. Sets `CANCELLED` and returns the account; keeps `reviewedBy`/`reviewedAt`. **400** unless the account is `PENDING` or `APPROVED` with a zero balance; **404** if it does not exist |
+
+### Cancellation rules
+
+- **Offered only** for `PENDING` or `APPROVED` accounts whose balance is exactly $0.00. Otherwise the details page says why (already cancelled, denied, balance not zero with the amount, or balance unavailable). An unknown balance is never treated as zero.
+- **Backend decides.** The check only decides what is offered; the server checks again and its answer counts.
+- **Confirm first.** "Cancel account" opens a danger confirmation. Declining sends nothing. Confirming sends one POST; the button is disabled and further confirms are ignored while it runs. Nothing is retried.
+- **Actual result.** The page shows the status the server returned ("Account 1001 is now Cancelled."), uses the returned record (review details kept), then reloads it.
+- **Errors:**
+  - **400/404:** the account changed or no longer exists. The page says nothing was cancelled and reloads the account.
+  - **403 and others:** the server's message.
+  - **Network error, 5xx or unreadable answer** (`isOutcomeUnknown`): the page says it couldn't confirm the result and keeps cancellation off until the admin refreshes.
+- **Sessions:** answers that arrive after the signed-in user changed are ignored, and the page starts over for the new session.
+- **No generic edits:** the admin pages only view and cancel accounts.

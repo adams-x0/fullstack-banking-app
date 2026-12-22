@@ -163,6 +163,48 @@ describe('prepared dashboard routes in a test-only router', () => {
     expect(harness.routeNativeElement?.textContent).toContain('No approved accounts');
   });
 
+  it('opens /admin/accounts for an admin, listing every account from the admin endpoint', async () => {
+    signInForDashboardRoute('/admin/accounts');
+    const harness = await RouterTestingHarness.create('/admin/accounts');
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bank/accounts').flush([]);
+    http.expectNone('/api/accounts');
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement?.matches('app-dashboard-layout')).toBe(true);
+    expect(
+      harness.routeNativeElement?.querySelector('main app-admin-account-list h1')?.textContent,
+    ).toBe('All Bank Accounts');
+    expect(harness.routeNativeElement?.textContent).toContain('No Bank Accounts');
+  });
+
+  it('opens /admin/accounts/:id for an admin with the id from the URL', async () => {
+    signInForDashboardRoute('/admin/accounts/99');
+    const harness = await RouterTestingHarness.create('/admin/accounts/99');
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/bank/accounts/99').flush({
+      accountId: 99,
+      accountType: 'INDIVIDUAL',
+      balance: 0,
+      status: 'APPROVED',
+      appliedAt: '2026-12-01T10:00:00Z',
+      reviewedAt: '2026-12-02T09:00:00Z',
+      appliedBy: 42,
+      reviewedBy: 3,
+    });
+    http.expectNone('/api/accounts/99');
+    await harness.fixture.whenStable();
+    expect(
+      harness.routeNativeElement?.querySelector('main app-admin-account-details h1')?.textContent,
+    ).toBe('Account Details');
+    expect(harness.routeNativeElement?.textContent).toContain('Cancel account');
+
+    let leaf: ActivatedRouteSnapshot = TestBed.inject(Router).routerState.snapshot.root;
+    while (leaf.firstChild) {
+      leaf = leaf.firstChild;
+    }
+    expect(leaf.paramMap.get('id')).toBe('99');
+  });
+
   it('opens the admin transactions page with links to all three operations', async () => {
     signInForDashboardRoute('/admin/transactions');
     const harness = await RouterTestingHarness.create('/admin/transactions');
@@ -213,8 +255,6 @@ describe('prepared dashboard routes in a test-only router', () => {
     ['/customer/transactions', 'Transactions'],
     ['/customer/transactions/transfer', 'Transfer'],
     ['/admin/customers', 'Customers'],
-    ['/admin/accounts', 'Accounts'],
-    ['/admin/accounts/99', 'Account details', '99'],
   ])('resolves the nested lazy route %s', async (url, heading, id?: string) => {
     signInForDashboardRoute(url);
     const harness = await RouterTestingHarness.create(url);
@@ -292,6 +332,21 @@ describe('session restoration with production routes', () => {
         expect(TestBed.inject(Router).url).toBe('/access-denied');
       }
       TestBed.inject(HttpTestingController).expectNone('/api/v1/bank/accounts');
+    },
+  );
+
+  it.each(['CUSTOMER', 'EMPLOYEE'])(
+    'keeps %s out of admin account management before any admin request',
+    async (role) => {
+      getCurrentUser.mockReturnValue(of({ userId: 7, username: 'sam', role }));
+      const harness = await RouterTestingHarness.create('/admin/accounts');
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      await harness.navigateByUrl('/admin/accounts/42');
+      expect(TestBed.inject(Router).url).toBe('/access-denied');
+      const http = TestBed.inject(HttpTestingController);
+      http.expectNone('/api/v1/bank/accounts');
+      http.expectNone('/api/v1/bank/accounts/42');
+      http.expectNone((request) => request.method === 'POST');
     },
   );
 
