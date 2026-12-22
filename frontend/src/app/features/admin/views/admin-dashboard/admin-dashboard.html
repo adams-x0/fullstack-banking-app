@@ -1,0 +1,25 @@
+<div class="container stack">
+  <h1 class="mb-0">Administrator dashboard</h1>
+  @if (admin(); as user) {
+    <app-admin-profile-summary [admin]="user" />
+    <app-admin-account-overview [summary]="summary()" (retry)="request.reload()" />
+    <section class="surface stack">
+      <h2>Customer directory</h2>
+      <p>Find customers and view their associated accounts and balances.</p>
+      <div>
+        <a class="btn btn--primary" [routerLink]="routes.customers">View customers</a>
+      </div>
+    </section>
+    <section class="surface stack">
+      <h2>Account application review</h2>
+      <p>Open the applications area to review pending applications.</p>
+      <div>
+        <a class="btn btn--secondary" [routerLink]="routes.applications">
+          Pending application review
+        </a>
+      </div>
+    </section>
+  } @else {
+    <p>An administrator session is required. <a [routerLink]="login">Sign in</a></p>
+  }
+</div>

@@ -1,13 +1,31 @@
 import { Routes } from '@angular/router';
 import { pageTitle } from '../../core/constants/branding';
 
-const unavailable = () =>
-  import('../errors/views/route-unavailable/route-unavailable').then((m) => m.RouteUnavailable);
+import { APP_ROUTES } from '../../core/constants/app-routes';
+
+const staffCustomers = () =>
+  import('../employee/views/staff-customers/staff-customers').then((m) => m.StaffCustomers);
 
 export const adminRoutes: Routes = [
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-  { path: 'dashboard', title: 'Administrator dashboard', loadComponent: unavailable },
-  { path: 'customers', title: 'Customers', loadComponent: unavailable },
+  {
+    path: 'dashboard',
+    title: pageTitle('Administrator dashboard'),
+    loadComponent: () =>
+      import('./views/admin-dashboard/admin-dashboard').then((m) => m.AdminDashboard),
+  },
+  {
+    path: 'customers',
+    title: pageTitle('Customers'),
+    data: { customersUrl: APP_ROUTES.admin.customers },
+    loadComponent: staffCustomers,
+  },
+  {
+    path: 'customers/:id',
+    title: pageTitle('Customer details'),
+    data: { customersUrl: APP_ROUTES.admin.customers },
+    loadComponent: staffCustomers,
+  },
   {
     path: 'accounts',
     loadChildren: () => import('./admin-accounts.routes').then((m) => m.adminAccountsRoutes),

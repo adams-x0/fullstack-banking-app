@@ -14,6 +14,7 @@ import {
   isOutcomeUnknown,
   TRANSACTION_MESSAGES as MESSAGES,
 } from '../utils/transaction-validation.utils';
+import { AdminService } from '../../admin/services/admin-service';
 import { AdminTransactionService } from './admin-transaction.service';
 
 function response(changes: Partial<AccountResponse> = {}): AccountResponse {
@@ -142,6 +143,18 @@ describe('AdminTransactionService', () => {
       request.flush(response({ accountId: 1001, balance: 225.49 }));
       expect(outcome.account).toMatchObject({ id: '1001', balanceCents: 22549 });
     });
+  });
+
+  it('sends the alexnew transfer body through the validated admin client', () => {
+    const outcome = run(TestBed.inject(AdminService).adminTransfer(1001, '2002', 0.29));
+    const request = expectPost('/api/v1/bank/accounts/transfer');
+    expect(request.request.body).toEqual({
+      sourceAccountId: 1001,
+      destinationAccountId: 2002,
+      amount: 0.29,
+    });
+    request.flush(response());
+    expect(outcome.account?.id).toBe('1001');
   });
 
   describe('checks before sending', () => {

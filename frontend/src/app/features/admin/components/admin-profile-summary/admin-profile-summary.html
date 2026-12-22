@@ -1,0 +1,10 @@
+<div class="cluster justify-between">
+  <div>
+    <span class="eyebrow">My profile</span>
+    <p class="mb-0">
+      @let name = admin().username.trim();
+      <strong>Welcome back{{ name ? ', ' + name : '' }}</strong>
+    </p>
+  </div>
+  <span class="cluster role"><app-icon name="user" />{{ roles[admin().role] }}</span>
+</div>

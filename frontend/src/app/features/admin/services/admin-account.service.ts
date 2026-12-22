@@ -7,7 +7,7 @@ import { toAccount, uniqueAccounts, type Account } from '../../accounts/models/a
 import type { AccountResponse } from '../../accounts/models/account-response.model';
 
 /** The administrator account endpoints. Spring Security allows /api/v1/bank/** to ADMIN only. */
-const ADMIN_ACCOUNTS_URL = '/api/v1/bank/accounts';
+export const ADMIN_ACCOUNTS_URL = '/api/v1/bank/accounts';
 
 /** Optional settings for an AdminAccountService call. */
 export interface AdminAccountOptions {

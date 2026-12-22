@@ -255,11 +255,12 @@ describe('prepared dashboard routes in a test-only router', () => {
     ['/customer/transactions', 'Transactions'],
     ['/customer/transactions/transfer', 'Transfer'],
     ['/admin/customers', 'Customers'],
+    ['/admin/customers/42', 'Customer details', '42'],
   ])('resolves the nested lazy route %s', async (url, heading, id?: string) => {
     signInForDashboardRoute(url);
     const harness = await RouterTestingHarness.create(url);
     expect(
-      harness.routeNativeElement?.querySelector('main app-route-unavailable h1')?.textContent,
+      harness.routeNativeElement?.querySelector('main h1')?.textContent,
     ).toBe(heading);
 
     let leaf: ActivatedRouteSnapshot = TestBed.inject(Router).routerState.snapshot.root;

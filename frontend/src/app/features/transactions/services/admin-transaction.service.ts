@@ -1,12 +1,7 @@
-import { Injectable } from '@angular/core';
-import { map, type Observable } from 'rxjs';
-import { toAccount, uniqueAccounts, type Account } from '../../accounts/models/account.model';
-import type { AccountResponse } from '../../accounts/models/account-response.model';
+import { Injectable, inject } from '@angular/core';
+import { AdminAccountService, ADMIN_ACCOUNTS_URL } from '../../admin/services/admin-account.service';
 import type { TransactionOptions } from '../models/transaction.model';
-import { errorContext, TransactionClient } from './transaction-client';
-
-/** The administrator endpoints. Spring Security allows /api/v1/bank/** to ADMIN only. */
-const ADMIN_ACCOUNTS_URL = '/api/v1/bank/accounts';
+import { TransactionClient } from './transaction-client';
 
 /**
  * An administrator's view of every account, and deposits, withdrawals and transfers on any
@@ -20,18 +15,9 @@ const ADMIN_ACCOUNTS_URL = '/api/v1/bank/accounts';
 export class AdminTransactionService extends TransactionClient {
   protected readonly accountsUrl = ADMIN_ACCOUNTS_URL;
 
-  /** GET /api/v1/bank/accounts: every account, as clean Account models. */
-  getAccounts(options?: TransactionOptions): Observable<Account[]> {
-    return this.http
-      .get<AccountResponse[]>(ADMIN_ACCOUNTS_URL, { context: errorContext(options) })
-      .pipe(
-        map((responses) =>
-          uniqueAccounts(
-            (Array.isArray(responses) ? responses : [])
-              .map(toAccount)
-              .filter((account): account is Account => account !== null),
-          ),
-        ),
-      );
+  private readonly accounts = inject(AdminAccountService);
+
+  getAccounts(options?: TransactionOptions) {
+    return this.accounts.getAccounts(options);
   }
 }
