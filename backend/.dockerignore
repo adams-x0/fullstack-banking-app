@@ -1,0 +1,8 @@
+# Keep source, local configuration, credentials, and other build output
+# out of the Docker build context. Only the tested runtime JAR is needed.
+*
+!Dockerfile
+!.dockerignore
+!target/
+target/*
+!target/banking-app-0.0.1-SNAPSHOT.jar
