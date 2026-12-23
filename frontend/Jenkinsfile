@@ -1,0 +1,122 @@
+// Arcstone Bank frontend release pipeline (BANK-73).
+// Builds the reviewed main branch, publishes it to S3 behind CloudFront, and
+// can restore any earlier release. Setup: frontend/docs/deployment.md
+//
+// Job settings (not secrets) as Jenkins environment variables:
+//   BANK_FRONTEND_BUCKET, BANK_CLOUDFRONT_ID, BANK_FRONTEND_URL
+//   BANK_AWS_CREDENTIALS_ID  optional; leave unset when the agent has an IAM role
+// Optional Username with password credentials for signed-in smoke tests:
+//   arcstone-smoke-customer, arcstone-smoke-employee, arcstone-smoke-admin
+
+def withDeployerAws(Closure body) {
+    if (env.BANK_AWS_CREDENTIALS_ID?.trim()) {
+        withCredentials([aws(credentialsId: env.BANK_AWS_CREDENTIALS_ID,
+                             accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                             secretKeyVariable: 'AWS_SECRET_ACCESS_KEY')]) {
+            body()
+        }
+    } else {
+        body()
+    }
+}
+
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '30'))
+    }
+
+    parameters {
+        choice(name: 'ACTION', choices: ['deploy', 'rollback', 'list'],
+               description: 'deploy: build main and make it live. rollback: make RELEASE_ID live again. list: show releases.')
+        string(name: 'RELEASE_ID', defaultValue: '',
+               description: 'For rollback only, e.g. 20261223T174518Z-8f0c24d1a2b3. Run ACTION=list to see releases.')
+        booleanParam(name: 'ROLE_SMOKE_TESTS', defaultValue: false,
+                     description: 'Also sign in and out as the customer, employee and admin smoke-test accounts.')
+    }
+
+    stages {
+        stage('Check request') {
+            steps {
+                script {
+                    if (params.ACTION == 'rollback' && !params.RELEASE_ID?.trim()) {
+                        error('Rollback needs RELEASE_ID. Run ACTION=list to see releases.')
+                    }
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH
+                    if (params.ACTION == 'deploy' && !(branch in ['main', 'origin/main'])) {
+                        error("Deploy builds the reviewed main branch only. This build checked out '${branch}'.")
+                    }
+                }
+            }
+        }
+
+        stage('Build and test') {
+            when { expression { params.ACTION == 'deploy' } }
+            steps {
+                dir('frontend') {
+                    sh 'bash deploy/frontend-deploy.sh build'
+                    archiveArtifacts artifacts: 'dist/banking-frontend/browser/release.json', fingerprint: true
+                }
+            }
+        }
+
+        stage('Publish and activate') {
+            when { expression { params.ACTION == 'deploy' } }
+            steps {
+                dir('frontend') {
+                    script { withDeployerAws { sh 'bash deploy/frontend-deploy.sh release' } }
+                }
+            }
+        }
+
+        stage('Roll back') {
+            when { expression { params.ACTION == 'rollback' } }
+            steps {
+                dir('frontend') {
+                    script {
+                        withDeployerAws {
+                            withEnv(["BANK_RELEASE_ID=${params.RELEASE_ID.trim()}"]) {
+                                sh 'bash deploy/frontend-deploy.sh rollback "$BANK_RELEASE_ID"'
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('List releases') {
+            when { expression { params.ACTION == 'list' } }
+            steps {
+                dir('frontend') {
+                    script { withDeployerAws { sh 'bash deploy/frontend-deploy.sh list' } }
+                }
+            }
+        }
+
+        stage('Role smoke tests') {
+            when { expression { params.ROLE_SMOKE_TESTS && params.ACTION != 'list' } }
+            steps {
+                dir('frontend') {
+                    script {
+                        def smokeAccounts = [['CUSTOMER', 'arcstone-smoke-customer'],
+                                             ['EMPLOYEE', 'arcstone-smoke-employee'],
+                                             ['ADMIN', 'arcstone-smoke-admin']]
+                        for (int i = 0; i < smokeAccounts.size(); i++) {
+                            def role = smokeAccounts[i][0]
+                            def credentialsId = smokeAccounts[i][1]
+                            withCredentials([usernamePassword(credentialsId: credentialsId,
+                                                              usernameVariable: 'BANK_SMOKE_USERNAME',
+                                                              passwordVariable: 'BANK_SMOKE_PASSWORD')]) {
+                                withEnv(["BANK_SMOKE_ROLE=${role}"]) {
+                                    sh 'bash deploy/frontend-deploy.sh smoke'
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
