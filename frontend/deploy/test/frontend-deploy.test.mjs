@@ -19,6 +19,8 @@ const FAKE_AWS = `#!/usr/bin/env bash
 { printf '%s${SEP}' "$@"; printf '\\n'; } >> "$FAKE_AWS_LOG"
 case "$1 $2" in
   's3 cp') if [ "$4" = - ]; then cat "$BANK_BUILD_DIR/index.html"; fi ;;
+  's3api get-bucket-location') echo None ;;
+  's3api get-bucket-website') echo "\${FAKE_SUFFIX:-index.html}" ;;
   's3api head-object') exit "\${FAKE_HEAD_EXIT:-254}" ;;
   's3api list-objects-v2') printf '%s\\n' "\${FAKE_KEYS:-None}" ;;
   'cloudfront create-invalidation') printf 'I2EXAMPLE\\n' ;;
@@ -43,6 +45,7 @@ function run(args, env = {}) {
         TMPDIR: shellPath(process.env.TMPDIR ?? tmpdir()),
         FAKE_AWS_LOG: shellPath(awsLog),
         BANK_BUILD_DIR: shellPath(buildDir),
+        BANK_WEBSITE_REGION: 'us-east-1',
         BANK_FRONTEND_BUCKET: 'arcstone-test-bucket',
         BANK_CLOUDFRONT_ID: 'E2EXAMPLE',
         ...env,
@@ -111,7 +114,7 @@ describe('website root', () => {
       writeBuild({'index.html': '<base href="/">'});
       const {code, output} = await run(['website', mode]);
       assert.equal(code, 0, output);
-      const calls = awsCalls();
+      const calls = awsCalls().slice(2);
       assert.ok(calls.every(c => c[0] === 's3' && c[1] === 'cp'));
       const uploads = calls.filter(c => c[3] !== '-');
       assert.ok(uploads.every(c => c.includes('--dryrun') === (mode === 'preview')));
@@ -120,6 +123,15 @@ describe('website root', () => {
         'release.json', 'styles-WAB53NAK.css', 'index.html',
       ].map(path => 's3://alex-jenkins/' + path));
       assert.equal(option(uploads.at(-1), '--cache-control'), 'no-cache');
+    });
+  }
+  for (const env of [{ BANK_WEBSITE_REGION: 'us-east-2' }, { FAKE_SUFFIX: 'other.html' }]) {
+    it('blocks publication on a website mismatch in ' + Object.keys(env)[0], async () => {
+      writeBuild({ 'index.html': '<base href="/">' });
+      const result = await run(['website', 'publish'], env);
+      assert.notEqual(result.code, 0);
+      assert.ok(awsCalls().length > 0);
+      assert.ok(awsCalls().every(([service]) => service === 's3api'));
     });
   }
   it('rejects a non-root base before issuing AWS requests', async () => {

@@ -197,6 +197,16 @@ website() {
   esac
   files=$(browser_files)
   grep -Fq '<base href="/">' "$BUILD_DIR/index.html" || die "Expected the Angular root base href."
+  require_env BANK_WEBSITE_REGION
+  local region suffix
+  region=$(aws s3api get-bucket-location --bucket alex-jenkins --query LocationConstraint --output text)
+  case "$region" in
+    None|null) region=us-east-1 ;;
+    EU) region=eu-west-1 ;;
+  esac
+  [[ $region == "$BANK_WEBSITE_REGION" ]] || die "Bucket region differs from BANK_WEBSITE_REGION."
+  suffix=$(aws s3api get-bucket-website --bucket alex-jenkins --query IndexDocument.Suffix --output text)
+  [[ $suffix == index.html ]] || die "The alex-jenkins website must use index.html."
   # No release wrapper, no remote deletions. Print all target keys for approval.
   while IFS= read -r path; do
     [ "$path" != index.html ] || continue

@@ -1,13 +1,20 @@
 pipeline {
     agent any
 
+    tools {
+        nodejs 'NodeJS26'
+    }
+
     options {
         skipDefaultCheckout()
+        skipStagesAfterUnstable()
         disableConcurrentBuilds()
         timeout(time: 30, unit: 'MINUTES')
     }
 
     parameters {
+        booleanParam(name: 'PACKAGE_BACKEND', defaultValue: false,
+            description: 'Build, smoke-test and archive the Linux image on a trusted Docker agent. No EC2 changes.')
         choice(name: 'S3_WEBSITE', choices: ['skip', 'preview', 'publish'],
             description: 'Optional static website only. Use frontend/Jenkinsfile for the private CloudFront site.')
     }
@@ -23,9 +30,12 @@ pipeline {
             steps {
                 sh '''
                     java -version
+                    javac -version
+                    (cd backend && sh ./mvnw -v)
+                    bash --version
                     node --version
                     npm --version
-                    node -e 'if (process.versions.node.split(".")[0] !== "26") { console.error("Install Node.js 26 on the Jenkins agent and add it to PATH"); process.exit(1); }'
+                    node -e 'if (process.versions.node.split(".")[0] !== "26") { console.error("Check the Jenkins NodeJS26 tool installation"); process.exit(1); }'
                 '''
             }
         }
@@ -67,11 +77,22 @@ pipeline {
             }
         }
 
+        stage('Package and verify backend image') {
+            when { expression { params.PACKAGE_BACKEND } }
+            steps {
+                dir('backend') {
+                    sh 'bash ci/package-image.sh'
+                    archiveArtifacts artifacts: 'target/arcstone-bank-backend-*.tar', fingerprint: true
+                }
+            }
+        }
+
         stage('Archive build outputs') {
             steps {
                 archiveArtifacts artifacts: 'backend/target/banking-app-0.0.1-SNAPSHOT.jar,frontend/dist/banking-frontend/browser/**', fingerprint: true
             }
         }
+
         stage('Optional S3 website root') {
             when { expression { params.S3_WEBSITE in ['preview', 'publish'] } }
             steps {
@@ -86,6 +107,7 @@ pipeline {
                     if (!env.BANK_WEBSITE_REGION?.trim()) {
                         error('Set BANK_WEBSITE_REGION to the verified region of alex-jenkins.')
                     }
+                    sh 'aws --version && command -v cmp'
                     dir('frontend') {
                         withAWS(credentials: 'aws-credentials', region: env.BANK_WEBSITE_REGION) {
                             sh 'unset BANK_BUILD_DIR; bash deploy/frontend-deploy.sh website preview'

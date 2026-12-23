@@ -23,6 +23,10 @@ def withDeployerAws(Closure body) {
 pipeline {
     agent any
 
+    tools {
+        nodejs 'NodeJS26'
+    }
+
     environment {
         BANK_BUILD_DIR = 'dist/banking-frontend/browser'
     }
@@ -45,10 +49,20 @@ pipeline {
         stage('Check request') {
             steps {
                 script {
+                    sh '''
+                        node --version
+                        npm --version
+                        bash --version
+                        node -e 'if (process.versions.node.split(".")[0] !== "26") process.exit(1)'
+                    '''
+                    if (params.ACTION != 'verify') {
+                        sh 'aws --version'
+                    }
                     if (params.ACTION == 'rollback' && !params.RELEASE_ID?.trim()) {
                         error('Rollback needs RELEASE_ID. Run ACTION=list to see releases.')
                     }
                     if (params.ACTION in ['deploy', 'rollback']) {
+                        sh 'curl --version'
                         if (!env.BANK_FRONTEND_BUCKET?.trim() || env.BANK_FRONTEND_BUCKET == 'alex-jenkins' ||
                             !env.BANK_CLOUDFRONT_ID?.trim() || !env.BANK_FRONTEND_URL?.startsWith('https://')) {
                             error('Configure a dedicated private bucket, distribution ID and HTTPS site URL.')
