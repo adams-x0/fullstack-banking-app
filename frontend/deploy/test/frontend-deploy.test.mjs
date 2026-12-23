@@ -18,7 +18,9 @@ const SEP = '\x1f';
 const FAKE_AWS = `#!/usr/bin/env bash
 { printf '%s${SEP}' "$@"; printf '\\n'; } >> "$FAKE_AWS_LOG"
 case "$1 $2" in
-  's3 cp') if [ "$4" = - ]; then cat "$BANK_BUILD_DIR/index.html"; fi ;;
+  's3 cp') if [ "$4" = - ]; then
+    if [[ "$3" == "$BAD_OBJECT" ]]; then echo stale; else cat "$BANK_BUILD_DIR/\${3#s3://alex-jenkins/}"; fi
+  fi ;;
   's3api get-bucket-location') echo None ;;
   's3api get-bucket-website') echo "\${FAKE_SUFFIX:-index.html}" ;;
   's3api head-object') exit "\${FAKE_HEAD_EXIT:-254}" ;;
@@ -125,6 +127,16 @@ describe('website root', () => {
       assert.equal(option(uploads.at(-1), '--cache-control'), 'no-cache');
     });
   }
+  it('checks every published key without writes and rejects stale assets', async () => {
+    writeBuild({ 'index.html': '<base href="/">' });
+    const verified = await run(['website', 'verify']);
+    assert.equal(verified.code, 0, verified.output);
+    const downloads = awsCalls().filter(([service]) => service === 's3');
+    assert.equal(downloads.length, 7);
+    assert.ok(downloads.every((call) => call[3] === '-'));
+    const stale = await run(['website', 'verify'], { BAD_OBJECT: 's3://alex-jenkins/main-2DW4ILJ5.js' });
+    assert.notEqual(stale.code, 0);
+  });
   for (const env of [{ BANK_WEBSITE_REGION: 'us-east-2' }, { FAKE_SUFFIX: 'other.html' }]) {
     it('blocks publication on a website mismatch in ' + Object.keys(env)[0], async () => {
       writeBuild({ 'index.html': '<base href="/">' });

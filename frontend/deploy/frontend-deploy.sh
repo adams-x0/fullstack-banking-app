@@ -49,6 +49,7 @@ Usage: deploy/frontend-deploy.sh <command> [release-id]
   smoke [id]         Smoke test the live site (and check it is release <id>).
 
   website preview    Preview the separate alex-jenkins website root (no writes).
+  website verify     Compare all published objects with the browser build.
   website publish    Replace only reviewed website keys, index.html last.
   upload             Upload the built release without making it live.
   activate <id>      Make a release live without smoke testing it.
@@ -192,8 +193,8 @@ website() {
   local -a flags=()
   case ${1:-} in
     preview) flags=(--dryrun) ;;
-    publish) ;;
-    *) die "Specify website preview or website publish." ;;
+    publish|verify) ;;
+    *) die "Specify website preview, publish or verify." ;;
   esac
   files=$(browser_files)
   grep -Fq '<base href="/">' "$BUILD_DIR/index.html" || die "Expected the Angular root base href."
@@ -207,6 +208,13 @@ website() {
   [[ $region == "$BANK_WEBSITE_REGION" ]] || die "Bucket region differs from BANK_WEBSITE_REGION."
   suffix=$(aws s3api get-bucket-website --bucket alex-jenkins --query IndexDocument.Suffix --output text)
   [[ $suffix == index.html ]] || die "The alex-jenkins website must use index.html."
+  if [[ $1 == verify ]]; then
+    while IFS= read -r path; do
+      log "Verifying $prefix/$path"
+      aws s3 cp "$prefix/$path" - --only-show-errors | cmp - "$BUILD_DIR/$path"
+    done <<< "$files"
+    return
+  fi
   # No release wrapper, no remote deletions. Print all target keys for approval.
   while IFS= read -r path; do
     [ "$path" != index.html ] || continue

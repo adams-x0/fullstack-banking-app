@@ -47,3 +47,4 @@ done
 docker image save --output "$archive" "$image"
 [[ $(docker image inspect --format '{{.Id}}' "$image") == "$image_id" ]]
 test -s "$archive"
+printf '%s\n' "$image_id" > "$archive.id"
