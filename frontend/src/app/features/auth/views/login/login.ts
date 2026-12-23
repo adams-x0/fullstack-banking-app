@@ -7,8 +7,8 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { SessionService } from '../../../../core/services/session.service';
 import { ErrorMessage } from '../../../../shared/components/error-message/error-message';
 
-import { ActivatedRoute, Router } from '@angular/router';
-import { ROLE_HOME } from '../../../../core/constants/app-routes';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { APP_ROUTES, ROLE_HOME } from '../../../../core/constants/app-routes';
 import { safeReturnUrl } from '../../../../core/guards/return-url';
 import { isSessionUser } from '../../../../core/models/session-user.model';
 
@@ -26,10 +26,11 @@ import { isSessionUser } from '../../../../core/models/session-user.model';
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [ReactiveFormsModule, ErrorMessage],
+    imports: [ReactiveFormsModule, ErrorMessage, RouterLink],
     templateUrl: './login.html',
 })
 export class Login {
+    protected readonly registerUrl = APP_ROUTES.register;
     private readonly auth = inject(AuthService);
     private readonly session = inject(SessionService);
     private readonly destroyRef = inject(DestroyRef);

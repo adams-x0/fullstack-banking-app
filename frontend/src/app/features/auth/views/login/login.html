@@ -8,7 +8,7 @@
 
 <!-- `novalidate` turns off the browser's own pop-ups so Angular's rules are the
      only validation. -->
-<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
   <div>
     <label for="login-username">Username</label>
     <!-- autocomplete lets password managers fill the field. maxlength matches
@@ -31,8 +31,11 @@
     }
   </div>
 
-  <!-- Disabled while a sign-in is running, so a second click cannot send another request. -->
-  <button type="submit" [disabled]="submitting()">
-    {{ submitting() ? 'Signing in...' : 'Sign in' }}
-  </button>
+  <div class="cluster">
+    <button class="btn btn--primary" type="submit" [disabled]="submitting()">
+      {{ submitting() ? 'Signing in...' : 'Sign in' }}
+    </button>
+    <a class="btn btn--secondary" [routerLink]="submitting() ? null : registerUrl"
+      [attr.aria-disabled]="submitting() ? 'true' : null">Create Account</a>
+  </div>
 </form>

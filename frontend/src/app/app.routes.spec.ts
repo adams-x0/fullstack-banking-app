@@ -36,7 +36,12 @@ describe('application routes', () => {
     expect(harness.routeNativeElement?.matches('app-public-layout')).toBe(true);
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Sign in');
 
-    await harness.navigateByUrl('/register');
+    const createAccount = harness.routeNativeElement!.querySelector<HTMLAnchorElement>(
+      'main a[href="/register"]',
+    )!;
+    createAccount.click();
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/register'));
+    harness.detectChanges();
     expect(harness.routeNativeElement?.matches('app-public-layout')).toBe(true);
     expect(harness.routeNativeElement?.querySelector('main h1')?.textContent).toBe('Register');
   });

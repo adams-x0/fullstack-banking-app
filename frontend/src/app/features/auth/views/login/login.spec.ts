@@ -1,13 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserRole } from '../../../../core/models/user-role.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { SessionService } from '../../../../core/services/session.service';
 import { Login } from './login';
 
-describe('Login post-sign-in navigation', () => {
+describe('Login navigation', () => {
     const login = vi.fn<AuthService['login']>();
     const loginHelper = vi.fn<SessionService['loginHelper']>();
 
@@ -70,6 +70,19 @@ describe('Login post-sign-in navigation', () => {
         );
         fixture.detectChanges();
     }
+
+    it('offers registration without submitting credentials and pauses navigation during sign-in', () => {
+        const fixture = createLoginPage('CUSTOMER', '/customer/accounts');
+        const link = fixture.nativeElement.querySelector('a') as HTMLAnchorElement;
+        expect(link.textContent?.trim()).toBe('Create Account');
+        expect(link.getAttribute('href')).toBe('/register');
+        expect(login).not.toHaveBeenCalled();
+
+        login.mockReturnValue(NEVER);
+        submitCredentials(fixture);
+        expect(link.hasAttribute('href')).toBe(false);
+        expect(link.getAttribute('aria-disabled')).toBe('true');
+    });
 
     const cases: ReadonlyArray<{
         description: string;
