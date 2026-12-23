@@ -10,6 +10,8 @@ See [navigation](docs/navigation.md) for the role-based sidebar, header, and ses
 
 See [bank accounts](docs/accounts.md) for the account service, models, and data rules.
 
+See [deployment](docs/deployment.md) for proposed hosting on S3 and CloudFront, Jenkins releases and rollback.
+
 ## Local development
 
 Use Node.js 26 and npm. For other runtimes consult the locked CLI engine range. In one PowerShell terminal, follow the [backend README](../backend/README.md#local-setup) to prepare local PostgreSQL and start Spring Boot from `backend/`.

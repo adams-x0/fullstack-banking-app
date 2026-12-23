@@ -1,0 +1,195 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Arcstone Bank frontend hosting (BANK-73). A private S3 bucket behind
+  CloudFront serves the Angular app over HTTPS, and CloudFront forwards /api/*
+  to the Spring Boot backend on EC2. No Kubernetes or EKS.
+
+# How the pieces fit together is documented in frontend/docs/deployment.md.
+# Bucket layout:
+#   releases/<release-id>/  every published build, kept for rollback (never served)
+#   site/                   the live release; CloudFront reads only this prefix
+
+Parameters:
+  BackendOriginDomain:
+    Type: String
+    Description: >-
+      Approved TLS origin DNS name with a matching trusted certificate, for example
+      api.example.com. CloudFront needs a DNS
+      name, not an IP address.
+    AllowedPattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'
+    ConstraintDescription: Must be a lowercase DNS name.
+
+  BackendOriginPort:
+    Type: Number
+    Default: 443
+    MinValue: 1
+    MaxValue: 65535
+    Description: >-
+      Port where the backend accepts requests from CloudFront. The EC2 security
+      group must allow it only from the CloudFront origin-facing prefix list.
+
+  PriceClass:
+    Type: String
+    Default: PriceClass_100
+    AllowedValues: [PriceClass_100, PriceClass_200, PriceClass_All]
+    Description: PriceClass_100 (North America and Europe) is the cheapest option.
+
+Resources:
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    # Keep release history if the stack is deleted by mistake.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      Tags:
+        - Key: project
+          Value: arcstone-bank
+        - Key: ticket
+          Value: BANK-73
+
+  FrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-s3'
+        Description: Lets CloudFront read the private frontend bucket.
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Angular owns routing in the browser, so a direct visit or refresh on
+  # /admin/accounts/42 must receive index.html. Paths whose last segment has a
+  # file extension (main-ABC123.js, images/logo.svg, release.json) are left
+  # alone. This function is attached to the app behavior only, never to
+  # /api/*, so API responses are never rewritten to index.html.
+  SpaFallbackFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub '${AWS::StackName}-spa-fallback'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Serve index.html for Angular routes (BANK-73)
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var lastSegment = request.uri.substring(request.uri.lastIndexOf('/') + 1);
+          if (lastSegment.indexOf('.') === -1) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Arcstone Bank frontend and API (BANK-73)
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: !Ref PriceClass
+        DefaultRootObject: index.html
+        Origins:
+          - Id: frontend-s3
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginPath: /site
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+          - Id: backend-ec2
+            DomainName: !Ref BackendOriginDomain
+            CustomOriginConfig:
+              HTTPSPort: !Ref BackendOriginPort
+              OriginSSLProtocols: [TLSv1.2]
+              OriginProtocolPolicy: https-only
+              OriginReadTimeout: 30
+              OriginKeepaliveTimeout: 5
+
+        # Angular app files from S3.
+        DefaultCacheBehavior:
+          TargetOriginId: frontend-s3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # Managed-CachingOptimized. It follows each object's Cache-Control,
+          # which frontend-deploy.sh sets per file.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          # Managed-SecurityHeadersPolicy (HSTS, nosniff, frame options, referrer policy).
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaFallbackFunction.FunctionMetadata.FunctionARN
+
+        CacheBehaviors:
+          # Spring Boot API. Same origin as the app, so the JSESSIONID cookie and
+          # X-CSRF-TOKEN header work exactly as with the Angular dev proxy, and
+          # no CORS configuration is needed.
+          - PathPattern: /api/*
+            TargetOriginId: backend-ec2
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachedMethods: [GET, HEAD]
+            Compress: false
+            # Managed-CachingDisabled. Never cache API or account data.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            # Managed-AllViewerExceptHostHeader. Forwards cookies, query strings
+            # and headers (including X-CSRF-TOKEN) to the backend.
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
+
+        # Deliberately no CustomErrorResponses. They apply to every behavior,
+        # so a 403/404 -> /index.html rule would also turn API errors such as
+        # 401 or 404 into the app page, and the frontend would lose the real
+        # status. The SPA fallback function handles deep links instead.
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowThisDistributionToReadLiveSite
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${FrontendBucket.Arn}/site/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}'
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt FrontendBucket.Arn
+              - !Sub '${FrontendBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+Outputs:
+  FrontendBucketName:
+    Description: Set as BANK_FRONTEND_BUCKET for frontend-deploy.sh and Jenkins.
+    Value: !Ref FrontendBucket
+  DistributionId:
+    Description: Set as BANK_CLOUDFRONT_ID for frontend-deploy.sh and Jenkins.
+    Value: !Ref FrontendDistribution
+  FrontendUrl:
+    Description: Set as BANK_FRONTEND_URL. This is the HTTPS address of the app.
+    Value: !Sub 'https://${FrontendDistribution.DomainName}'

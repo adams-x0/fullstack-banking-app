@@ -360,11 +360,12 @@ ssh -i $BankEc2Key -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18081:127.0.0.1:8
 
 Leave the tunnel open. A blank terminal is expected.
 
-1. Send `POST http://127.0.0.1:18081/api/auth/login` with the approved test customer's credentials and the same body used in the local smoke test. Expect HTTP `200`.
-2. Using the same Postman session, send `GET http://127.0.0.1:18081/api/accounts`. Expect HTTP `200` and the expected test customer's accounts.
-3. Record the release tag, image ID, health status, and both HTTP results.
+1. Send `GET http://127.0.0.1:18081/api/auth/csrf`. Expect HTTP `200`. Keep cookies enabled in Postman. Set the next request's header using the returned `headerName` and `token`.
+2. In that session, send `POST http://127.0.0.1:18081/api/auth/login` with the approved test customer's credentials and the same body used in the local smoke test. Expect HTTP `200`.
+3. Using the same Postman session, send `GET http://127.0.0.1:18081/api/accounts`. Expect HTTP `200` and the expected test customer's accounts.
+4. Fetch a fresh CSRF token after login and use it with the session cookie for `POST /api/auth/logout`. Expect HTTP `204`. Record the release tag, image ID, health status and HTTP statuses only.
 
-For the Windows Docker smoke test, repeat both requests using `http://127.0.0.1:8081` while the local container is running.
+For the Windows Docker smoke test, repeat these steps using `http://127.0.0.1:8081` while the local container is running.
 
 ## 7. Recover or test rollback
 
