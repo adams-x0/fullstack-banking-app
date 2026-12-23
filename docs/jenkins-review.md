@@ -38,6 +38,18 @@ Configure Pipeline from SCM with branch `*/main` and script path `Jenkinsfile`. 
 
 `PACKAGE_BACKEND` adds a Docker build to any other mode. Release always packages the backend, even with the checkbox off. Do not run multiple jobs against these destinations concurrently. Restrict approvals to authorized release operators via job permissions. Review the exact SHA and target host before accepting.
 
+### EC2-only rollback drill
+
+Use a trusted main job with `BACKEND_ROLLBACK_DRILL=true` and `S3_WEBSITE=skip`. This mode builds and packages the candidate, checks the current BANK-71 backend, and prompts for approval before switching containers. All S3 stages are skipped. It restores the previous container after the candidate check, so the drill involves two brief interruptions.
+
+Set `APP_SERVER_IP` to the verified BANK-71 host and `BANK_BACKEND_APPROVERS` to the authorized Jenkins user or group IDs, separated by commas. Verify the `app-server-ssh-key` credential and the agent's pinned host key as described below. Start the approved Postman tunnel before approving cutover. Do not run another release against this host during the drill.
+
+1. At **Approve backend rollback drill**, review the host and commit before approving.
+2. After **Verify deployed backend**, use a fresh Postman login and send authenticated `GET /api/accounts`. Confirm both returned HTTP 200 at the first prompt in **Restore previous backend after drill**. Abort the prompt if either request fails so Jenkins attempts to restore the previous backend.
+3. Once Jenkins reports **Previous container healthy**, repeat the same two Postman requests with a fresh login. Approve the final confirmation only after both pass. Record the build URL, candidate commit and Postman results for both releases.
+
+If Jenkins cannot confirm recovery, inspect the active and previous containers and follow the BANK-71 runbook before retrying.
+
 ### Configuration for the existing resources
 
 - Use the root job with Pipeline AWS Steps and `aws-credentials`. Set `BANK_WEBSITE_REGION` to the actual region of alex-jenkins. Do not assume the historical us-east-1 or the backend region. Leave the separate CloudFront job variables unset. Preview and publish check s3:GetBucketLocation and s3:GetBucketWebsite and require index.html. Verify s3:PutObject and s3:GetObject for all approved website keys. No delete permission is needed.
