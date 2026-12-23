@@ -28,6 +28,8 @@ pipeline {
     }
 
     parameters {
+        booleanParam(name: 'BACKEND_ROLLBACK_DRILL', defaultValue: false,
+            description: 'With S3_WEBSITE=skip, approve an EC2-only cutover, verify it, and restore the previous container.')
         booleanParam(name: 'PACKAGE_BACKEND', defaultValue: false,
             description: 'Build, smoke-test and archive the Linux image on a trusted Docker agent. No EC2 changes.')
         choice(name: 'S3_WEBSITE', choices: ['skip', 'preview', 'publish', 'release'],
@@ -62,13 +64,16 @@ pipeline {
         stage('Verify prerequisites') {
             steps {
                 script {
-                    if (params.PACKAGE_BACKEND || params.S3_WEBSITE == 'release') {
+                    if (params.PACKAGE_BACKEND || params.BACKEND_ROLLBACK_DRILL || params.S3_WEBSITE == 'release') {
                         sh 'docker version'
                     }
                     if (params.S3_WEBSITE in ['preview', 'publish', 'release']) {
                         sh 'aws --version && command -v cmp'
                     }
-                    if (params.S3_WEBSITE == 'release') {
+                    if (params.BACKEND_ROLLBACK_DRILL && params.S3_WEBSITE != 'skip') {
+                        error('The backend rollback drill requires S3_WEBSITE=skip.')
+                    }
+                    if (params.BACKEND_ROLLBACK_DRILL || params.S3_WEBSITE == 'release') {
                         sh 'command -v ssh && command -v ssh-agent'
                     }
                     sh 'bash backend/ci/test-ec2.sh'
@@ -114,7 +119,7 @@ pipeline {
         }
 
         stage('Package and verify backend image') {
-            when { expression { params.PACKAGE_BACKEND || params.S3_WEBSITE == 'release' } }
+            when { expression { params.PACKAGE_BACKEND || params.BACKEND_ROLLBACK_DRILL || params.S3_WEBSITE == 'release' } }
             steps {
                 dir('backend') {
                     sh 'bash ci/package-image.sh'
@@ -154,8 +159,29 @@ pipeline {
             }
         }
 
+        stage('Approve backend rollback drill') {
+            when { expression { params.BACKEND_ROLLBACK_DRILL } }
+            steps {
+                script {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH
+                    if (!(branch in ['main', 'origin/main']) || env.CHANGE_ID) {
+                        error('The backend rollback drill requires a trusted main checkout.')
+                    }
+                    if (!env.APP_SERVER_IP?.trim() || !env.BANK_BACKEND_APPROVERS?.trim()) {
+                        error('Set APP_SERVER_IP to the verified BANK-71 host and BANK_BACKEND_APPROVERS to authorized Jenkins user or group IDs.')
+                    }
+                    env.RELEASE_TX = sh(script: 'node -p "require(\'node:crypto\').randomBytes(16).toString(\'hex\')"', returnStdout: true).trim()
+                    backend('check')
+                    timeout(time: 15, unit: 'MINUTES') {
+                        input message: "Approve temporary deployment of $env.GIT_COMMIT to $env.APP_SERVER_IP and restoration of the previous backend? S3 will be skipped.",
+                            submitter: env.BANK_BACKEND_APPROVERS
+                    }
+                }
+            }
+        }
+
         stage('Deploy backend to EC2') {
-            when { expression { params.S3_WEBSITE == 'release' } }
+            when { expression { params.BACKEND_ROLLBACK_DRILL || params.S3_WEBSITE == 'release' } }
             steps {
                 script {
                     backend('deploy')
@@ -165,8 +191,27 @@ pipeline {
         }
 
         stage('Verify deployed backend') {
-            when { expression { params.S3_WEBSITE == 'release' } }
+            when { expression { params.BACKEND_ROLLBACK_DRILL || params.S3_WEBSITE == 'release' } }
             steps { script { backend('verify') } }
+        }
+
+        stage('Restore previous backend after drill') {
+            when { expression { params.BACKEND_ROLLBACK_DRILL } }
+            steps {
+                script {
+                    timeout(time: 10, unit: 'MINUTES') {
+                        input message: 'Confirm the deployed backend passed authenticated login and GET /api/accounts through the approved tunnel. Continue to restore the previous backend.',
+                            submitter: env.BANK_BACKEND_APPROVERS
+                    }
+                    env.BACKEND_RESTORE_STARTED = 'yes'
+                    backend('rollback')
+                    env.BACKEND_SWITCHED = 'no'
+                    timeout(time: 10, unit: 'MINUTES') {
+                        input message: 'Confirm authenticated login and GET /api/accounts passed on the restored backend.',
+                            submitter: env.BANK_BACKEND_APPROVERS
+                    }
+                }
+            }
         }
 
         stage('Publish Angular to S3') {
@@ -188,7 +233,7 @@ pipeline {
             steps {
                 archiveArtifacts artifacts: 'backend/target/banking-app-0.0.1-SNAPSHOT.jar,frontend/dist/banking-frontend/browser/**', fingerprint: true
                 script {
-                    if (params.PACKAGE_BACKEND || params.S3_WEBSITE == 'release') {
+                    if (params.PACKAGE_BACKEND || params.BACKEND_ROLLBACK_DRILL || params.S3_WEBSITE == 'release') {
                         archiveArtifacts artifacts: 'backend/target/arcstone-bank-backend-*.tar*', fingerprint: true
                     }
                 }
@@ -199,7 +244,14 @@ pipeline {
     post {
         unsuccessful {
             script {
-                if (params.S3_WEBSITE == 'release' && env.BACKEND_SWITCHED == 'yes' && env.SITE_VERIFIED != 'yes') {
+                if (params.BACKEND_ROLLBACK_DRILL && env.BACKEND_SWITCHED == 'yes') {
+                    if (env.BACKEND_RESTORE_STARTED == 'yes') {
+                        echo 'The drill restore did not confirm success. Inspect container state and follow the BANK-71 recovery runbook.'
+                    } else {
+                        echo 'Backend verification did not complete. Restoring the previous backend.'
+                        backend('rollback')
+                    }
+                } else if (params.S3_WEBSITE == 'release' && env.BACKEND_SWITCHED == 'yes' && env.SITE_VERIFIED != 'yes') {
                     echo 'Release incomplete. Check S3 for partial publication. Restoring this build\'s previous backend.'
                     backend('rollback')
                 }
