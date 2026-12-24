@@ -8,6 +8,14 @@ Arcstone Bank is a local training application that simulates banking with indivi
 | Employee | Search customers, inspect account information, approve or deny applications |
 | Administrator | Use staff workflows, inspect all accounts, cancel eligible zero-balance accounts and perform financial operations |
 
+## Demo and project status
+
+The [Arcstone Bank HTTPS demo](https://18.191.18.36/login) serves Angular through Nginx on EC2 and forwards /api requests to Spring Boot. Use approved demo accounts. The URL uses the current EC2 public IP and may change if the instance is stopped and started.
+
+- [Progress tracker](docs/progress.md) for verified work and remaining Jira items.
+- [Jenkins guide](docs/jenkins-review.md) for CI, packaging, deployment, and rollback.
+- [EC2 backend runbook](backend/docs/EC2-DEPLOYMENT.md) for operating the backend.
+
 ## Run locally
 
 Use Git, PowerShell, a JDK (17 target, 21 tested), PostgreSQL with its command-line tools (18 tested), and Node.js 26 with npm. The Maven wrapper is included. Dependency downloads and registration's password breach check need internet access.
@@ -64,4 +72,4 @@ These examples follow the Git history and [integration record](frontend/docs/ban
 
 ## Scope
 
-This is a local simulation. Registration depends on an external password check. There is no customer transaction-history API, public staff enrollment or production deployment in this release. Review the [limitations](docs/release.md#limits-and-handoff) before presenting.
+Arcstone Bank is a training simulation with local and EC2 demo deployments. Registration depends on an external password check. Customer transaction history and public staff enrollment are outside the demo scope. Review the [limitations](docs/release.md#limits-and-handoff) before presenting.
