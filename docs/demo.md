@@ -7,15 +7,42 @@ Open the downloaded [HTML deck](presentation.html) locally and use the arrow key
 | Slide | Suggested speaker | Time | Cue |
 | --- | --- | --- | --- |
 | 1. Overview and objectives | Kaveh | 0:30 | Introduce a joint application and the three roles. |
-| 2. Full-stack architecture | Adams | 1:00 | Follow a request through Angular, the proxy, Spring Security, DTOs and JPA. |
+| 2. Full-stack architecture | Adams | 1:00 | Follow one customer-list request from Angular through Nginx and Spring Boot to PostgreSQL. |
 | 3. Database design | Alexander | 1:00 | Explain how two accepted owners can share one account balance. |
 | 4. Authentication and security | Adams | 1:00 | Show the session check and token refresh by request name. Keep headers and payloads hidden. |
 | 5. Customer | Binyam | 2:30 | Submit and respond to applications. Pause for slide 6, then demonstrate all three money actions. |
 | 6. Employee | Adams | 1:30 | Search for the applicant and review the IDs before approval or denial. Give control back to Binyam. |
 | 7. Administrator | Alexander | 1:30 | Show all accounts, cancel a pending zero-balance account and perform the three authorized writes. |
 | 8. Testing | Kaveh | 1:00 | Contrast the normal demo balances with the separate fault-injection test below. |
-| 9. Scrum and collaboration | All, led by Kaveh | 1:00 | Each speaker names a contribution and a dependency. Use [Git history](https://github.com/adams-x0/fullstack-banking-app/commits/main/) and [BANK-58](../frontend/docs/bank-58-integration-review.md). |
-| 10. Results and improvements | Kaveh | 1:00 | Review limitations, outstanding handoffs and questions. |
+| 9. Scrum and collaboration | All, led by Kaveh | 1:00 | Open Jira. Each speaker names one ticket, who they worked with, and how they verified the result. Use Git history as backup. |
+| 10. Results and improvements | Kaveh | 1:00 | Summarize what passed, what is still open, and what the team would improve next. Take questions. |
+
+## How to present the technology and the journey
+
+Use the browser as the main demo. Start with a customer applying for an account, follow it into the employee queue, then return to the customer to show what changed. Use the slides for architecture, security, and the project story. Keep the focus on the workflow and its outcome. If a short code example adds context to a specific challenge, show only that excerpt. If a required feature has no usable browser screen, use a prepared Postman request with approved test data and keep credentials, cookies, and tokens hidden.
+
+The [public HTTPS demo](https://18.191.18.36/login) can show sign-in and My Accounts with approved test accounts. Run the application and transaction sequence below on the disposable local database. Keep the local site ready as a fallback.
+
+### Speaker cues and handoffs
+
+- **Kaveh opens.** “Arcstone Bank lets customers apply for individual or joint accounts. We’ll follow an application from the customer’s request through an employee’s decision.” Hand off to Adams for architecture.
+- **Adams explains architecture.** “When an employee opens Customers, Angular asks Spring Boot for the list. Spring Security checks the session and permissions. Spring Boot reads PostgreSQL and returns the data for Angular to display. On the hosted demo, Nginx serves Angular and forwards API requests.” Hand off to Alexander for joint ownership.
+- **Alexander explains the data.** “Two owners can share one account and one balance. PostgreSQL stores the account and records which customers are associated with it.” Hand back to Adams for security.
+- **Adams explains security.** “The browser uses a session cookie after sign-in. The server checks the user’s role and checks a CSRF token before protected changes. We fixed a two-tab bug where the previous username could appear alongside newly loaded account data.” Hand off to Binyam to apply and respond to the joint invitation.
+- **Binyam demos the customer.** Submit the applications, show the invitee’s response, and give Adams the application IDs. After employee review, refresh the customer tracker and demonstrate the approved account transactions. Hand off to Alexander.
+- **Adams demos employee review.** Open **View customers**, search by username, then open **Applications**. Match the IDs, approve the individual and accepted joint applications, deny the second individual application, and leave the last application for the administrator. Hand back to Binyam.
+- **Alexander demos the administrator.** Show **All Accounts** and cancel the reserved pending account. Use the local test data for any financial writes. Hand back to Kaveh for evidence and lessons.
+
+### Jira evidence for the team journey
+
+Open Jira during the Scrum segment. Each speaker names one contribution, one dependency or handoff, and what verified the result. Keep this segment to one minute by preparing the tickets in advance.
+
+- **BANK-58** records the integration work and shows how the team shared API contracts and test evidence.
+- **BANK-70** gives Adams a concrete challenge to explain. Switching users across tabs exposed a stale session display. The fix checks the active session before showing protected account data.
+- **BANK-71 and BANK-72** show how the team delivered and recovered releases. The Spring Boot image ran on EC2. Jenkins verified the build and backend rollback, then verified a separate rollback of the Nginx-hosted HTTPS frontend. When packaging ran out of disk space, expanding the Jenkins volume allowed the archive to complete.
+- **Close with what remains.** The team verified S3 publishing separately. S3-hosted rollback, restricted Jenkins management access, and a least-privilege Jenkins instance role remain open. Explain which of these the team would address in a future iteration.
+
+[Jira integration record](../frontend/docs/bank-58-integration-review.md) · [BANK-70](https://akhavankaveh.atlassian.net/browse/BANK-70) · [BANK-71](https://akhavankaveh.atlassian.net/browse/BANK-71) · [BANK-72](https://akhavankaveh.atlassian.net/browse/BANK-72) · [Progress tracker](progress.md)
 
 ## Setup checklist
 
