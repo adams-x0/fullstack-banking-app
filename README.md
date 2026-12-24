@@ -66,7 +66,7 @@ The browser sends a session cookie. Spring verifies the user, role and account p
 These examples follow the Git history and [integration record](frontend/docs/bank-58-integration-review.md). Several workflows have multiple contributors.
 
 - **Kaveh** integrated customer dashboard, invitations and status tracking, completed the missing transfer view, and verified cross-tab session handling and the combined release.
-- **Adams** contributed authentication, HTTP error handling, application submissions, staff customer views and application review.
+- **Adams** contributed authentication, HTTP error handling, application submissions, staff customer views and application review. He implemented cross-tab session verification to keep account data aligned with the active user ([BANK-70](https://akhavankaveh.atlassian.net/browse/BANK-70)), containerized and deployed the Spring Boot backend to EC2 and wrote the deployment runbook ([BANK-71](https://akhavankaveh.atlassian.net/browse/BANK-71)), and verified the Jenkins build and test pipeline and implemented approval-gated EC2 backend and HTTPS frontend rollback drills ([BANK-72](https://akhavankaveh.atlassian.net/browse/BANK-72)).
 - **Binyam** contributed account views and eligibility, transaction services, customer deposits and withdrawals, and administrator account and financial workflows.
 - **Alexander** contributed administrator dashboard, profile, summary, customer directory integration and administrator service work. The final integration shares the staff views and validated clients.
 
