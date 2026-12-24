@@ -1,0 +1,53 @@
+def frontendDrill(String action) {
+    sshagent(credentials: ['app-server-ssh-key']) {
+        sh "ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 ec2-user@172.31.3.1 'bash -s -- ${action}' < frontend/deploy/nginx-rollback-drill.sh"
+    }
+}
+
+pipeline {
+    agent any
+    options {
+        disableConcurrentBuilds()
+        disableRestartFromStage()
+        timeout(time: 25, unit: 'MINUTES')
+    }
+    parameters {
+        booleanParam(name: 'RUN_DRILL', defaultValue: false,
+            description: 'Temporarily switch the public HTTPS frontend to the staged candidate, then restore build #16.')
+    }
+    stages {
+        stage('Check and approve frontend drill') {
+            when { expression { params.RUN_DRILL } }
+            steps {
+                script {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH
+                    if (!(branch in ['main', 'origin/main']) || env.CHANGE_ID) {
+                        error('The public frontend drill requires a trusted main checkout.')
+                    }
+                    if (!env.BANK_BACKEND_APPROVERS?.trim()) {
+                        error('Set BANK_BACKEND_APPROVERS to approved Jenkins user or group IDs.')
+                    }
+                    frontendDrill('check')
+                    timeout(time: 15, unit: 'MINUTES') {
+                        input message: 'Approve temporarily serving the staged candidate on https://18.191.18.36 and restoring build #16?',
+                            submitter: env.BANK_BACKEND_APPROVERS
+                    }
+                }
+            }
+        }
+        stage('Verify candidate and restore frontend') {
+            when { expression { params.RUN_DRILL } }
+            steps {
+                script { frontendDrill('drill') }
+                sh '''
+                    set -eu
+                    html=$(curl -fsS --max-time 10 https://18.191.18.36/login)
+                    printf '%s\n' "$html" | grep -F main-P7M7ZTHB.js >/dev/null
+                    status=$(curl -fsS --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' https://18.191.18.36/api/auth/csrf)
+                    case "$status" in '200 application/json'*) ;; *) exit 1;; esac
+                    printf 'Public build #16 verified. CSRF: %s\n' "$status"
+                '''
+            }
+        }
+    }
+}
